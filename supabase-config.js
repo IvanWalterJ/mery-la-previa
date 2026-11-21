@@ -54,6 +54,17 @@ const DEFAULT_ROULETTE_SETTINGS = {
   ]
 };
 
+const LEGACY_TEST_WHATSAPP_PHONE = '5491173727613';
+const DEFAULT_MERY_WHATSAPP_PHONE = '5492224548081';
+
+function normalizeConnectedWhatsappPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits || digits === LEGACY_TEST_WHATSAPP_PHONE) {
+    return DEFAULT_MERY_WHATSAPP_PHONE;
+  }
+  return digits;
+}
+
 const DEFAULT_RESERVATION_SETTINGS = {
   depositAlias: 'MERY.LAPREVIA.MP',
   depositCbu: '0000003100098765432100',
@@ -82,7 +93,7 @@ const DEFAULT_RESERVATION_SETTINGS = {
     '23:30 hs (Previa & Club)',
     '01:00 hs (DJ Set & Fiesta)'
   ],
-  connectedWhatsappPhone: '5491173727613',
+  connectedWhatsappPhone: DEFAULT_MERY_WHATSAPP_PHONE,
   maxCapacityPerDay: {
     'Viernes 13/11': 60,
     'Sábado': 80,
@@ -1554,7 +1565,7 @@ const DEFAULT_MENU_SECTIONS = [
           reservationHorarios: Array.isArray(parsed.reservationHorarios) && parsed.reservationHorarios.length > 0
             ? parsed.reservationHorarios
             : DEFAULT_RESERVATION_SETTINGS.reservationHorarios,
-          connectedWhatsappPhone: parsed.connectedWhatsappPhone || DEFAULT_RESERVATION_SETTINGS.connectedWhatsappPhone,
+          connectedWhatsappPhone: normalizeConnectedWhatsappPhone(parsed.connectedWhatsappPhone),
           evolutionServerUrl: parsed.evolutionServerUrl || DEFAULT_RESERVATION_SETTINGS.evolutionServerUrl,
           evolutionApiKey: parsed.evolutionApiKey || DEFAULT_RESERVATION_SETTINGS.evolutionApiKey,
           evolutionInstanceName: parsed.evolutionInstanceName || DEFAULT_RESERVATION_SETTINGS.evolutionInstanceName
@@ -1607,7 +1618,11 @@ const DEFAULT_MENU_SECTIONS = [
         const row = data.find((r) => r.key === 'reservation_settings');
         if (row && row.value && typeof row.value === 'object') {
           const current = getReservationSettings();
-          const merged = { ...current, ...row.value };
+          const merged = {
+            ...current,
+            ...row.value,
+            connectedWhatsappPhone: normalizeConnectedWhatsappPhone(row.value.connectedWhatsappPhone)
+          };
           try {
             localStorage.setItem(STORAGE_KEY_RES_SETTINGS, JSON.stringify(merged));
           } catch (_) {}

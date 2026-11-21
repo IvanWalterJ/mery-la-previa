@@ -1453,6 +1453,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 6. Direct WhatsApp Reservation System with Live QR-Linked Phone
+  const LEGACY_TEST_WHATSAPP_PHONE = '5491173727613';
+  const DEFAULT_MERY_WHATSAPP_PHONE = '5492224548081';
+
   async function resolveTargetWhatsappPhone() {
     const settings = window.MeryStore ? window.MeryStore.getReservationSettings() : {};
     
@@ -1470,16 +1473,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const inst = Array.isArray(list) ? list[0] : null;
         if (inst && (inst.connectionStatus === 'open' || inst.status === 'open')) {
           const rawNum = (inst.ownerJid || inst.number || '').split('@')[0].replace(/\D/g, '');
-          if (rawNum) return rawNum;
+          if (rawNum && rawNum !== LEGACY_TEST_WHATSAPP_PHONE) return rawNum;
         }
       }
     } catch (_) {}
 
     if (settings.connectedWhatsappPhone) {
-      return settings.connectedWhatsappPhone.replace(/\D/g, '');
+      const cleanSaved = settings.connectedWhatsappPhone.replace(/\D/g, '');
+      if (cleanSaved && cleanSaved !== LEGACY_TEST_WHATSAPP_PHONE) {
+        return cleanSaved;
+      }
     }
 
-    return '5491173727613';
+    return DEFAULT_MERY_WHATSAPP_PHONE;
   }
 
   const v2ResForm = document.getElementById('v2WhatsappResForm');
