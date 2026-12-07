@@ -3140,6 +3140,12 @@ Body:
       defaultUrl: 'assets/img/ruleta-previa-card.webp'
     },
     {
+      key: 'loyalty',
+      title: 'Inicio — Tarjeta Canje de Puntos',
+      desc: 'Imagen de la tarjeta "Canje de Puntos" (Club Mery) en la grilla principal.',
+      defaultUrl: 'assets/img/wine-mery.webp'
+    },
+    {
       key: 'reservation',
       title: 'Inicio — Tarjeta Reservas',
       desc: 'Imagen de la tarjeta de Reservas en la grilla principal.',
@@ -3172,7 +3178,7 @@ Body:
 
     if (activeCategoryTitle) activeCategoryTitle.textContent = 'Imágenes de secciones';
     if (activeCategoryCount) {
-      activeCategoryCount.textContent = '7 imágenes configurables • Todas las subidas se convierten automáticamente a WebP';
+      activeCategoryCount.textContent = '8 imágenes configurables • Todas las subidas se convierten automáticamente a WebP';
     }
     if (btnRenameActiveCat) btnRenameActiveCat.hidden = true;
     if (btnDeleteActiveCat) btnDeleteActiveCat.hidden = true;

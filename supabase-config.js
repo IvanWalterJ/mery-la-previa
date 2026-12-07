@@ -2833,7 +2833,7 @@ const DEFAULT_MENU_SECTIONS = [
       const raw = localStorage.getItem(STORAGE_KEY_LOYALTY_REWARDS);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed;
         }
       }

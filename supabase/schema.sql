@@ -524,6 +524,7 @@ VALUES (
     "drinks": "assets/img/cocktails-neon.webp",
     "menu": "assets/img/steak-flash.webp",
     "roulette": "assets/img/ruleta-previa-card.webp",
+    "loyalty": "assets/img/wine-mery.webp",
     "reservation": "assets/img/neon-wall-mery.webp",
     "about": "assets/img/dj-previa.webp",
     "about_reserve": "assets/img/brand-previa-zine.webp",
@@ -689,10 +690,6 @@ WHERE NOT EXISTS (
   SELECT 1 FROM public.roulette_access_codes WHERE status = 'active'
 );
 
-
-
-
-
 -- =============================================================================
 -- 11. CLUB DE FIDELIZACIÓN, PUNTOS, PREMIOS Y COLA DE MAILS
 -- =============================================================================
@@ -845,8 +842,8 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.loyalty_rewards (id, title, description, points_cost, image_url, stock, active, sort_order) VALUES
   (
     'trago-autor-club',
-    'Trago de Autor de CortesÃ­a',
-    'CanjeÃ¡ 1 cocktail de autor de la barra 11:11 sin cargo en tu prÃ³xima visita.',
+    'Trago de Autor de Cortesía',
+    'Canjeá 1 cocktail de autor de la barra 11:11 sin cargo en tu próxima visita.',
     3000,
     'assets/img/cocktails-neon.webp',
     NULL,
@@ -891,7 +888,7 @@ BEGIN
   v_first := upper(regexp_replace(
     translate(
       split_part(trim(COALESCE(p_name, '')), ' ', 1),
-      'Ã¡Ã©Ã­Ã³ÃºÃÃ‰ÃÃ“ÃšÃ±Ã‘Ã¼Ãœ',
+      'áéíóúÁÉÍÓÚñÑüÜ',
       'aeiouAEIOUnNuU'
     ),
     '[^A-Za-z]',
@@ -971,13 +968,13 @@ DECLARE
   v_auto_email BOOLEAN := true;
 BEGIN
   IF length(v_name) < 2 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'IngresÃ¡ tu nombre completo.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Ingresá tu nombre completo.');
   END IF;
   IF v_email_norm !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'IngresÃ¡ un email vÃ¡lido.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Ingresá un email válido.');
   END IF;
   IF length(v_phone_norm) < 8 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'IngresÃ¡ un telÃ©fono vÃ¡lido con cÃ³digo de Ã¡rea.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Ingresá un teléfono válido con código de área.');
   END IF;
 
   SELECT * INTO v_existing
@@ -1021,8 +1018,8 @@ BEGIN
       v_created.customer_code,
       v_created.email,
       'welcome',
-      'Â¡Bienvenido al Club Mery La Previa! Tu NÂ° de cliente es ' || v_created.customer_code,
-      'Hola ' || v_created.name || ', ya sos parte del Club Mery La Previa. MostrÃ¡ tu cÃ³digo ' || v_created.customer_code || ' al pedir la cuenta para sumar puntos y canjear premios.',
+      '¡Bienvenido al Club Mery La Previa! Tu N° de cliente es ' || v_created.customer_code,
+      'Hola ' || v_created.name || ', ya sos parte del Club Mery La Previa. Mostrá tu código ' || v_created.customer_code || ' al pedir la cuenta para sumar puntos y canjear premios.',
       jsonb_build_object('customer_code', v_created.customer_code, 'name', v_created.name)
     );
   END IF;
@@ -1056,7 +1053,7 @@ DECLARE
   v_transactions JSONB;
 BEGIN
   IF v_raw = '' THEN
-    RETURN jsonb_build_object('found', false, 'error', 'IngresÃ¡ tu NÂ° de cliente, email o telÃ©fono.');
+    RETURN jsonb_build_object('found', false, 'error', 'Ingresá tu N° de cliente, email o teléfono.');
   END IF;
 
   SELECT * INTO v_customer
@@ -1135,7 +1132,7 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'No encontramos ese NÂ° de cliente.');
+    RETURN jsonb_build_object('ok', false, 'error', 'No encontramos ese N° de cliente.');
   END IF;
 
   SELECT * INTO v_reward
@@ -1144,11 +1141,11 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND OR NOT v_reward.active THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'Este premio ya no estÃ¡ disponible.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Este premio ya no está disponible.');
   END IF;
 
   IF v_reward.stock IS NOT NULL AND v_reward.stock <= 0 THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'Se agotÃ³ el stock de este premio.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Se agotó el stock de este premio.');
   END IF;
 
   IF v_customer.points_balance < v_reward.points_cost THEN
@@ -1201,8 +1198,8 @@ BEGIN
       v_customer.customer_code,
       v_customer.email,
       'redemption_created',
-      'Tu cÃ³digo de canje Mery La Previa: ' || v_voucher,
-      'Canjeaste "' || v_reward.title || '" por ' || v_reward.points_cost || ' puntos. MostrÃ¡ el cÃ³digo ' || v_voucher || ' a la moza. Tu nuevo saldo es ' || v_new_balance || ' puntos.',
+      'Tu código de canje Mery La Previa: ' || v_voucher,
+      'Canjeaste "' || v_reward.title || '" por ' || v_reward.points_cost || ' puntos. Mostrá el código ' || v_voucher || ' a la moza. Tu nuevo saldo es ' || v_new_balance || ' puntos.',
       jsonb_build_object(
         'voucher_code', v_voucher,
         'reward_id', v_reward.id,
@@ -1264,7 +1261,7 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'No se encontrÃ³ ese NÂ° de cliente.');
+    RETURN jsonb_build_object('ok', false, 'error', 'No se encontró ese N° de cliente.');
   END IF;
 
   v_prev_balance := v_customer.points_balance;
@@ -1318,7 +1315,7 @@ BEGIN
         v_customer.customer_code,
         v_customer.email,
         'reward_unlocked',
-        'Â¡Ya podÃ©s canjear "' || v_unlocked.title || '" en Mery La Previa!',
+        '¡Ya podés canjear "' || v_unlocked.title || '" en Mery La Previa!',
         'Sumaste ' || p_points || ' puntos (total: ' || v_new_balance || ' pts) y ya alcanzaste para canjear "' || v_unlocked.title || '".',
         jsonb_build_object('reward_id', v_unlocked.id, 'reward_title', v_unlocked.title, 'points_balance', v_new_balance)
       );
@@ -1345,8 +1342,8 @@ BEGIN
           v_customer.customer_code,
           v_customer.email,
           'near_reward',
-          'Â¡EstÃ¡s a ' || v_missing || ' puntos de tu "' || v_next.title || '"!',
-          'Hola ' || v_customer.name || ', ya tenÃ©s ' || v_new_balance || ' puntos. Te faltan solo ' || v_missing || ' puntos para canjear "' || v_next.title || '".',
+          '¡Estás a ' || v_missing || ' puntos de tu "' || v_next.title || '"!',
+          'Hola ' || v_customer.name || ', ya tenés ' || v_new_balance || ' puntos. Te faltan solo ' || v_missing || ' puntos para canjear "' || v_next.title || '".',
           jsonb_build_object('reward_id', v_next.id, 'reward_title', v_next.title, 'missing_points', v_missing, 'points_balance', v_new_balance)
         );
         UPDATE public.loyalty_customers
@@ -1388,7 +1385,7 @@ BEGIN
   END IF;
 
   IF p_action NOT IN ('deliver', 'cancel') THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'AcciÃ³n invÃ¡lida.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Acción inválida.');
   END IF;
 
   SELECT * INTO v_tx
@@ -1398,7 +1395,7 @@ BEGIN
   FOR UPDATE;
 
   IF NOT FOUND THEN
-    RETURN jsonb_build_object('ok', false, 'error', 'CÃ³digo de canje no encontrado.');
+    RETURN jsonb_build_object('ok', false, 'error', 'Código de canje no encontrado.');
   END IF;
 
   IF v_tx.voucher_status <> 'pending' THEN
@@ -1452,7 +1449,7 @@ BEGIN
     v_tx.reward_id,
     v_tx.reward_title,
     'admin',
-    'DevoluciÃ³n por canje cancelado (' || v_tx.voucher_code || ')'
+    'Devolución por canje cancelado (' || v_tx.voucher_code || ')'
   );
 
   RETURN jsonb_build_object(
@@ -1466,4 +1463,3 @@ $$;
 
 REVOKE ALL ON FUNCTION public.resolve_loyalty_redemption(TEXT, TEXT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.resolve_loyalty_redemption(TEXT, TEXT) TO authenticated, service_role;
-

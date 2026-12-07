@@ -348,6 +348,16 @@ document.addEventListener('DOMContentLoaded', () => {
     btnSharePassWhatsapp.addEventListener('click', () => {
       if (!activeReservation) return;
       const origin = window.location.origin || 'http://localhost:3000';
+      if (activeReservation.isClubPass) {
+        const clubUrl = `${origin}/pase.html?club=${encodeURIComponent(activeReservation.id)}`;
+        const msg = `¡Ya tengo mi Tarjeta del Club Mery La Previa!\n` +
+          `N° de Cliente: ${activeReservation.id}\n` +
+          `Socio: ${activeReservation.customer_name}\n` +
+          `Puntos disponibles: ${activeReservation.res_day}\n` +
+          `Ver Tarjeta QR: ${clubUrl}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+        return;
+      }
       const passUrl = `${origin}/pase.html?id=${encodeURIComponent(activeReservation.id)}`;
       const msg = `¡Ya tengo mi Pase de Acceso VIP para Mery La Previa!\n` +
         `Código: ${activeReservation.id}\n` +
@@ -436,7 +446,11 @@ document.addEventListener('DOMContentLoaded', () => {
       let badgeColor = '#a6a49c';
       let badgeBg = 'rgba(255, 255, 255, 0.08)';
 
-      if (activeReservation.deposit_mode === 'con_sena') {
+      if (activeReservation.isClubPass) {
+        badgeText = `${String(activeReservation.res_day || '0 pts').toUpperCase()} ★`;
+        badgeColor = '#2ecc71';
+        badgeBg = 'rgba(46, 204, 113, 0.16)';
+      } else if (activeReservation.deposit_mode === 'con_sena') {
         if (activeReservation.deposit_status === 'confirmada') {
           badgeText = 'LUGAR ASEGURADO ✓';
           badgeColor = '#2ecc71';
@@ -469,49 +483,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
       ctx.fillStyle = '#d4af37';
       ctx.font = 'bold 13px sans-serif';
-      ctx.fillText('◆  PASE DE ACCESO VIP', 55, 157);
+      ctx.fillText(activeReservation.isClubPass ? '◆  TARJETA CLUB MERY' : '◆  PASE DE ACCESO VIP', 55, 157);
 
       ctx.textAlign = 'right';
       ctx.font = '10px sans-serif';
       ctx.fillStyle = '#a6a49c';
-      ctx.fillText('CÓDIGO DE RESERVA', 490, 157);
+      ctx.fillText(activeReservation.isClubPass ? 'N° DE CLIENTE' : 'CÓDIGO DE RESERVA', 490, 157);
 
       ctx.font = 'bold 24px monospace';
       ctx.fillStyle = '#d4af37';
       ctx.fillText(activeReservation.id, 645, 160);
       ctx.textAlign = 'left';
 
-      // Reservation details
+      // Reservation / Club details
       const col1 = 55;
       const col2 = 360;
 
       ctx.font = '11px sans-serif';
       ctx.fillStyle = '#a6a49c';
-      ctx.fillText('TITULAR DE LA RESERVA', col1, 222);
+      ctx.fillText(activeReservation.isClubPass ? 'SOCIO DEL CLUB' : 'TITULAR DE LA RESERVA', col1, 222);
       ctx.font = 'bold 18px sans-serif';
       ctx.fillStyle = '#f7f4ed';
       ctx.fillText(activeReservation.customer_name || 'Invitado VIP', col1, 246);
 
       ctx.font = '11px sans-serif';
       ctx.fillStyle = '#a6a49c';
-      ctx.fillText('SECTOR / EXPERIENCIA', col2, 222);
+      ctx.fillText(activeReservation.isClubPass ? 'ESTADO' : 'SECTOR / EXPERIENCIA', col2, 222);
       ctx.font = 'bold 18px sans-serif';
       ctx.fillStyle = '#f7f4ed';
-      ctx.fillText(activeReservation.res_type || 'Mesa Cena + Previa', col2, 246);
+      ctx.fillText(activeReservation.isClubPass ? 'Socio Activo' : (activeReservation.res_type || 'Mesa Cena + Previa'), col2, 246);
 
       ctx.font = '11px sans-serif';
       ctx.fillStyle = '#a6a49c';
-      ctx.fillText('MESA PARA', col1, 292);
+      ctx.fillText(activeReservation.isClubPass ? 'PUNTOS DISPONIBLES' : 'MESA PARA', col1, 292);
       ctx.font = 'bold 18px sans-serif';
       ctx.fillStyle = '#f7f4ed';
-      ctx.fillText(`${activeReservation.guests} personas`, col1, 316);
+      ctx.fillText(activeReservation.isClubPass ? (activeReservation.res_day || '0 pts') : `${activeReservation.guests} personas`, col1, 316);
 
       ctx.font = '11px sans-serif';
       ctx.fillStyle = '#a6a49c';
-      ctx.fillText('FECHA Y HORARIO', col2, 292);
+      ctx.fillText(activeReservation.isClubPass ? 'TOTAL HISTÓRICO' : 'FECHA Y HORARIO', col2, 292);
       ctx.font = 'bold 18px sans-serif';
       ctx.fillStyle = '#f7f4ed';
-      ctx.fillText(`${activeReservation.res_day} • ${activeReservation.res_time}`, col2, 316);
+      ctx.fillText(activeReservation.isClubPass ? (activeReservation.res_time || '0 acumulados') : `${activeReservation.res_day} • ${activeReservation.res_time}`, col2, 316);
 
       let nextY = 360;
       if (activeReservation.is_birthday && (activeReservation.birthday_dni || activeReservation.birthday_date)) {
@@ -567,7 +581,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Trigger high-res PNG download
       const link = document.createElement('a');
-      link.download = `pase-mery-${activeReservation.id}.png`;
+      link.download = activeReservation.isClubPass
+        ? `club-mery-${activeReservation.id}.png`
+        : `pase-mery-${activeReservation.id}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
