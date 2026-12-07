@@ -17,6 +17,10 @@ const STORAGE_KEY_RESERVATIONS = 'mery_reservations_v1';
 const STORAGE_KEY_RES_SETTINGS = 'mery_reservation_settings_v1';
 const STORAGE_KEY_ROULETTE_SETTINGS = 'mery_roulette_settings_v1';
 const STORAGE_KEY_VOUCHERS = 'mery_roulette_vouchers_v1';
+const STORAGE_KEY_LOYALTY_SETTINGS = 'mery_loyalty_settings_v1';
+const STORAGE_KEY_LOYALTY_REWARDS = 'mery_loyalty_rewards_v1';
+const STORAGE_KEY_LOYALTY_LOCAL_DB = 'mery_loyalty_local_db_v1';
+const STORAGE_KEY_LOYALTY_ACTIVE_CODE = 'mery_loyalty_code_v1';
 const BROADCAST_CHANNEL_NAME = 'mery_la_previa_realtime_v1';
 const IDB_NAME = 'mery_media_idb_v1';
 const IDB_STORE = 'media';
@@ -30,11 +34,60 @@ const DEFAULT_SECTION_IMAGES = {
   drinks: 'assets/img/cocktails-neon.webp',
   menu: 'assets/img/steak-flash.webp',
   roulette: 'assets/img/ruleta-previa-card.webp',
+  loyalty: 'assets/img/wine-mery.webp',
   reservation: 'assets/img/neon-wall-mery.webp',
   about: 'assets/img/dj-previa.webp',
   about_reserve: 'assets/img/brand-previa-zine.webp',
   about_bar: 'assets/img/cocktails-neon.webp'
 };
+
+const DEFAULT_LOYALTY_SETTINGS = {
+  enabled: true,
+  pointsPer1000Ars: 100,
+  pointsPerVisit: 1000,
+  nearRewardThresholdPct: 70,
+  autoEmailEnabled: true,
+  emailSenderName: 'Mery La Previa'
+};
+
+const DEFAULT_LOYALTY_REWARDS = [
+  {
+    id: 'trago-autor-club',
+    title: 'Trago de Autor de Cortesía',
+    description: 'Canjeá 1 cocktail de autor de la barra 11:11 sin cargo en tu próxima visita.',
+    points_cost: 3000,
+    image_url: 'assets/img/cocktails-neon.webp',
+    image_position: '50% 50%',
+    image_zoom: 1,
+    stock: null,
+    active: true,
+    sort_order: 1
+  },
+  {
+    id: 'tapeo-previa-club',
+    title: 'Tapeo de la Previa para Compartir',
+    description: 'Un plato de tapeo seleccionado de la carta para compartir en tu mesa.',
+    points_cost: 6000,
+    image_url: 'assets/img/steak-flash.webp',
+    image_position: '50% 50%',
+    image_zoom: 1,
+    stock: null,
+    active: true,
+    sort_order: 2
+  },
+  {
+    id: 'barra-libre-1h',
+    title: '1 Hora de Barra Libre',
+    description: 'Canje exclusivo del Club: 1 hora de barra libre seleccionada para disfrutar en La Previa.',
+    points_cost: 10000,
+    image_url: 'assets/img/wine-mery.webp',
+    image_position: '50% 50%',
+    image_zoom: 1,
+    stock: null,
+    active: true,
+    sort_order: 3
+  }
+];
 
 const DEFAULT_ROULETTE_SETTINGS = {
   enabled: true,
@@ -680,7 +733,7 @@ const DEFAULT_MENU_SECTIONS = [
     });
   }
 
-  async function uploadDishImage(file) {
+  async function uploadImageToBucket(file, folder = 'dishes', fallbackUrl = 'assets/img/ice-cube-previa.webp') {
     if (!file) throw new Error('No se seleccionó ningún archivo');
     const { blob, dataUrl } = await compressImageToWebP(file, 1200, 0.82);
     const client = getClient();
@@ -689,7 +742,7 @@ const DEFAULT_MENU_SECTIONS = [
 
     if (client) {
       try {
-        const fileName = `dishes/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: uploadError } = await client.storage
           .from('menu-images')
           .upload(fileName, blob, {
@@ -709,7 +762,15 @@ const DEFAULT_MENU_SECTIONS = [
       }
     }
 
-    return dataUrl || 'assets/img/ice-cube-previa.webp';
+    return dataUrl || fallbackUrl;
+  }
+
+  function uploadDishImage(file) {
+    return uploadImageToBucket(file, 'dishes', 'assets/img/ice-cube-previa.webp');
+  }
+
+  function uploadRewardImage(file) {
+    return uploadImageToBucket(file, 'rewards', 'assets/img/cocktails-neon.webp');
   }
 
   // ---------------------------------------------------------------------------
@@ -1663,6 +1724,15 @@ const DEFAULT_MENU_SECTIONS = [
             localStorage.setItem(STORAGE_KEY_SECTION_IMAGES, JSON.stringify(mergedImgs));
           } catch (_) {}
         }
+        const loyaltyRow = data.find((r) => r.key === 'loyalty_settings');
+        if (loyaltyRow && loyaltyRow.value && typeof loyaltyRow.value === 'object') {
+          try {
+            localStorage.setItem(STORAGE_KEY_LOYALTY_SETTINGS, JSON.stringify({
+              ...DEFAULT_LOYALTY_SETTINGS,
+              ...loyaltyRow.value
+            }));
+          } catch (_) {}
+        }
         return {
           resSettings: getReservationSettings(),
           rouletteSettings: getRouletteSettings(),
@@ -1685,7 +1755,7 @@ const DEFAULT_MENU_SECTIONS = [
     if (typeof onUpdate !== 'function') return () => {};
     const handleBroadcast = (event) => {
       if (!event.data) return;
-      if (['SETTINGS_UPDATED', 'ROULETTE_SETTINGS_UPDATED', 'DISTINCTIONS_UPDATED', 'VIDEOS_UPDATED', 'SECTION_IMAGES_UPDATED'].includes(event.data.type)) {
+      if (['SETTINGS_UPDATED', 'ROULETTE_SETTINGS_UPDATED', 'DISTINCTIONS_UPDATED', 'VIDEOS_UPDATED', 'SECTION_IMAGES_UPDATED', 'LOYALTY_SETTINGS_UPDATED'].includes(event.data.type)) {
         onUpdate(event.data);
       }
     };
@@ -2682,6 +2752,597 @@ const DEFAULT_MENU_SECTIONS = [
     return { portalLink, checkinUrl };
   }
 
+  // ===========================================================================
+  // CLUB DE FIDELIZACIÓN, PUNTOS, PREMIOS Y MAILS AUTOMÁTICOS
+  // ===========================================================================
+  function getLoyaltySettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_LOYALTY_SETTINGS);
+      if (raw) {
+        return { ...DEFAULT_LOYALTY_SETTINGS, ...JSON.parse(raw) };
+      }
+    } catch (_) {}
+    return { ...DEFAULT_LOYALTY_SETTINGS };
+  }
+
+  function saveLoyaltySettings(settings) {
+    const merged = { ...getLoyaltySettings(), ...(settings || {}) };
+    try {
+      localStorage.setItem(STORAGE_KEY_LOYALTY_SETTINGS, JSON.stringify(merged));
+    } catch (_) {}
+    if (broadcastChannel) {
+      broadcastChannel.postMessage({ type: 'LOYALTY_SETTINGS_UPDATED', settings: merged, timestamp: Date.now() });
+    }
+    const client = getClient();
+    if (client) {
+      client.from('site_settings').upsert({
+        key: 'loyalty_settings',
+        value: merged,
+        updated_at: new Date().toISOString()
+      }).then(() => {}).catch((err) => {
+        console.warn('Supabase loyalty_settings upsert fallback:', err.message || err);
+      });
+    }
+    return merged;
+  }
+
+  function getActiveLoyaltyCode() {
+    try {
+      return (localStorage.getItem(STORAGE_KEY_LOYALTY_ACTIVE_CODE) || '').trim().toUpperCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setActiveLoyaltyCode(code) {
+    const clean = String(code || '').trim().toUpperCase();
+    try {
+      if (clean) localStorage.setItem(STORAGE_KEY_LOYALTY_ACTIVE_CODE, clean);
+      else localStorage.removeItem(STORAGE_KEY_LOYALTY_ACTIVE_CODE);
+    } catch (_) {}
+    return clean;
+  }
+
+  function clearActiveLoyaltyCode() {
+    return setActiveLoyaltyCode('');
+  }
+
+  function getLoyaltyLocalDb() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_LOYALTY_LOCAL_DB);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+          emails: Array.isArray(parsed.emails) ? parsed.emails : []
+        };
+      }
+    } catch (_) {}
+    return { customers: [], transactions: [], emails: [] };
+  }
+
+  function saveLoyaltyLocalDb(db) {
+    try {
+      localStorage.setItem(STORAGE_KEY_LOYALTY_LOCAL_DB, JSON.stringify(db));
+    } catch (_) {}
+  }
+
+  function getLoyaltyRewards() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_LOYALTY_REWARDS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return DEFAULT_LOYALTY_REWARDS.map((r) => ({ ...r }));
+  }
+
+  function saveLoyaltyRewardsLocal(rewards, broadcast = true) {
+    const list = Array.isArray(rewards) ? rewards : [];
+    try {
+      localStorage.setItem(STORAGE_KEY_LOYALTY_REWARDS, JSON.stringify(list));
+    } catch (_) {}
+    if (broadcast && broadcastChannel) {
+      broadcastChannel.postMessage({ type: 'LOYALTY_REWARDS_UPDATED', rewards: list, timestamp: Date.now() });
+    }
+    return list;
+  }
+
+  async function fetchLoyaltyRewards() {
+    const client = getClient();
+    if (!client) return getLoyaltyRewards();
+    try {
+      const { data, error } = await client
+        .from('loyalty_rewards')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('points_cost', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        saveLoyaltyRewardsLocal(data, false);
+        return data;
+      }
+    } catch (err) {
+      console.warn('fetchLoyaltyRewards fallback:', err.message || err);
+    }
+    return getLoyaltyRewards();
+  }
+
+  async function saveLoyaltyReward(reward) {
+    const payload = {
+      id: String(reward.id || ('premio-' + Date.now())).trim(),
+      title: String(reward.title || '').trim(),
+      description: String(reward.description || '').trim(),
+      points_cost: Math.max(1, parseInt(reward.points_cost, 10) || 1000),
+      image_url: String(reward.image_url || 'assets/img/cocktails-neon.webp').trim(),
+      image_position: String(reward.image_position || '50% 50%').trim(),
+      image_zoom: Number(reward.image_zoom || 1),
+      stock: (reward.stock === '' || reward.stock === null || typeof reward.stock === 'undefined')
+        ? null
+        : Math.max(0, parseInt(reward.stock, 10) || 0),
+      active: reward.active !== false,
+      sort_order: Math.max(1, parseInt(reward.sort_order, 10) || 1),
+      updated_at: new Date().toISOString()
+    };
+
+    const current = getLoyaltyRewards().filter((r) => r.id !== payload.id);
+    current.push(payload);
+    current.sort((a, b) => (a.sort_order - b.sort_order) || (a.points_cost - b.points_cost));
+    saveLoyaltyRewardsLocal(current, true);
+
+    const client = getClient();
+    if (client) {
+      const { error } = await client.from('loyalty_rewards').upsert(payload);
+      if (error) throw new Error(error.message || 'No se pudo guardar el premio');
+    }
+    return payload;
+  }
+
+  async function deleteLoyaltyReward(rewardId) {
+    const cleanId = String(rewardId || '').trim();
+    const filtered = getLoyaltyRewards().filter((r) => r.id !== cleanId);
+    saveLoyaltyRewardsLocal(filtered, true);
+
+    const client = getClient();
+    if (client) {
+      const { error } = await client.from('loyalty_rewards').delete().eq('id', cleanId);
+      if (error) throw new Error(error.message || 'No se pudo eliminar el premio');
+    }
+    return true;
+  }
+
+  function generateLocalCustomerCode(name, existingCustomers) {
+    const asciiFirst = String(name || '')
+      .trim()
+      .split(/\s+/)[0]
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z]/g, '')
+      .toUpperCase()
+      .slice(0, 8) || 'MERY';
+    for (let i = 0; i < 30; i++) {
+      const num = i < 15 ? String(10 + Math.floor(Math.random() * 90)) : String(100 + Math.floor(Math.random() * 900));
+      const candidate = asciiFirst + num;
+      if (!existingCustomers.some((c) => c.customer_code === candidate)) return candidate;
+    }
+    return 'MERY' + Math.random().toString(36).slice(2, 7).toUpperCase();
+  }
+
+  async function registerLoyaltyCustomer({ name, email, phone }) {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim();
+    const cleanPhone = String(phone || '').trim();
+
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client.rpc('register_loyalty_customer', {
+          p_name: cleanName,
+          p_email: cleanEmail,
+          p_phone: cleanPhone
+        });
+        if (!error && data && typeof data === 'object') {
+          if (data.ok && data.customer_code) {
+            setActiveLoyaltyCode(data.customer_code);
+          }
+          return data;
+        }
+        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+          return { ok: false, error: error.message };
+        }
+      } catch (err) {
+        console.warn('register_loyalty_customer RPC fallback:', err.message || err);
+      }
+    }
+
+    // Local fallback
+    const emailNorm = cleanEmail.toLowerCase();
+    const phoneNorm = cleanPhone.replace(/\D/g, '');
+    if (cleanName.length < 2) return { ok: false, error: 'Ingresá tu nombre completo.' };
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailNorm)) return { ok: false, error: 'Ingresá un email válido.' };
+    if (phoneNorm.length < 8) return { ok: false, error: 'Ingresá un teléfono válido con código de área.' };
+
+    const db = getLoyaltyLocalDb();
+    const existing = db.customers.find((c) => c.email_normalized === emailNorm || c.phone_normalized === phoneNorm);
+    if (existing) {
+      setActiveLoyaltyCode(existing.customer_code);
+      return {
+        ok: true,
+        already_registered: true,
+        customer_code: existing.customer_code,
+        name: existing.name,
+        points_balance: existing.points_balance,
+        lifetime_points: existing.lifetime_points,
+        created_at: existing.created_at
+      };
+    }
+
+    const code = generateLocalCustomerCode(cleanName, db.customers);
+    const created = {
+      id: 'loc-' + Date.now(),
+      customer_code: code,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      email_normalized: emailNorm,
+      phone_normalized: phoneNorm,
+      points_balance: 0,
+      lifetime_points: 0,
+      last_milestone_notified: 0,
+      created_at: new Date().toISOString()
+    };
+    db.customers.unshift(created);
+    db.emails.unshift({
+      id: 'mail-' + Date.now(),
+      customer_id: created.id,
+      customer_code: created.customer_code,
+      recipient_email: created.email,
+      template_key: 'welcome',
+      subject: `¡Bienvenido al Club Mery La Previa! Tu N° de cliente es ${created.customer_code}`,
+      body_preview: `Hola ${created.name}, ya sos parte del Club Mery La Previa. Mostrá tu código ${created.customer_code} al pedir la cuenta.`,
+      status: 'queued',
+      created_at: new Date().toISOString()
+    });
+    saveLoyaltyLocalDb(db);
+    setActiveLoyaltyCode(created.customer_code);
+    return {
+      ok: true,
+      already_registered: false,
+      customer_code: created.customer_code,
+      name: created.name,
+      points_balance: 0,
+      lifetime_points: 0,
+      created_at: created.created_at
+    };
+  }
+
+  async function lookupLoyaltyCustomer(query) {
+    const raw = String(query || '').trim();
+    if (!raw) return { found: false, error: 'Ingresá tu N° de cliente, email o teléfono.' };
+
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client.rpc('lookup_loyalty_customer', { p_query: raw });
+        if (!error && data && typeof data === 'object') {
+          return data;
+        }
+        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+          return { found: false, error: error.message };
+        }
+      } catch (err) {
+        console.warn('lookup_loyalty_customer RPC fallback:', err.message || err);
+      }
+    }
+
+    const db = getLoyaltyLocalDb();
+    const digits = raw.replace(/\D/g, '');
+    const customer = db.customers.find((c) =>
+      c.customer_code.toUpperCase() === raw.toUpperCase() ||
+      c.email_normalized === raw.toLowerCase() ||
+      (digits.length >= 8 && c.phone_normalized === digits)
+    );
+    if (!customer) return { found: false };
+    const txs = db.transactions.filter((t) => t.customer_id === customer.id).slice(0, 10);
+    return {
+      found: true,
+      customer: {
+        customer_code: customer.customer_code,
+        name: customer.name,
+        points_balance: customer.points_balance,
+        lifetime_points: customer.lifetime_points,
+        created_at: customer.created_at
+      },
+      redemptions: txs.filter((t) => t.tx_type === 'redeem'),
+      transactions: txs
+    };
+  }
+
+  async function requestLoyaltyRedemption(customerCode, rewardId) {
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client.rpc('request_loyalty_redemption', {
+          p_customer_code: String(customerCode || '').trim(),
+          p_reward_id: String(rewardId || '').trim()
+        });
+        if (!error && data && typeof data === 'object') {
+          if (broadcastChannel && data.ok) {
+            broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+          }
+          return data;
+        }
+        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+          return { ok: false, error: error.message };
+        }
+      } catch (err) {
+        console.warn('request_loyalty_redemption RPC fallback:', err.message || err);
+      }
+    }
+
+    const db = getLoyaltyLocalDb();
+    const rewards = getLoyaltyRewards();
+    const customer = db.customers.find((c) => c.customer_code.toUpperCase() === String(customerCode || '').trim().toUpperCase());
+    if (!customer) return { ok: false, error: 'No encontramos ese N° de cliente.' };
+    const reward = rewards.find((r) => r.id === String(rewardId || '').trim() && r.active !== false);
+    if (!reward) return { ok: false, error: 'Este premio ya no está disponible.' };
+    if (reward.stock !== null && typeof reward.stock === 'number' && reward.stock <= 0) {
+      return { ok: false, error: 'Se agotó el stock de este premio.' };
+    }
+    if (customer.points_balance < reward.points_cost) {
+      return { ok: false, error: `Te faltan ${reward.points_cost - customer.points_balance} puntos para canjear este premio.` };
+    }
+
+    customer.points_balance -= reward.points_cost;
+    if (reward.stock !== null && typeof reward.stock === 'number') {
+      reward.stock = Math.max(0, reward.stock - 1);
+      saveLoyaltyRewardsLocal(rewards, true);
+    }
+    const voucherCode = 'CJ-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    db.transactions.unshift({
+      id: 'tx-' + Date.now(),
+      customer_id: customer.id,
+      customer_code: customer.customer_code,
+      customer_name: customer.name,
+      delta_points: -reward.points_cost,
+      tx_type: 'redeem',
+      reward_id: reward.id,
+      reward_title: reward.title,
+      voucher_code: voucherCode,
+      voucher_status: 'pending',
+      source: 'web_redeem',
+      notes: 'Canje solicitado desde la web',
+      created_at: new Date().toISOString()
+    });
+    saveLoyaltyLocalDb(db);
+    if (broadcastChannel) broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+    return {
+      ok: true,
+      voucher_code: voucherCode,
+      reward_title: reward.title,
+      points_cost: reward.points_cost,
+      points_balance: customer.points_balance
+    };
+  }
+
+  async function fetchLoyaltyCustomers() {
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('loyalty_customers')
+          .select('*')
+          .order('points_balance', { ascending: false })
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) return data;
+      } catch (err) {
+        console.warn('fetchLoyaltyCustomers fallback:', err.message || err);
+      }
+    }
+    return getLoyaltyLocalDb().customers;
+  }
+
+  async function fetchLoyaltyTransactions(limit = 60) {
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('loyalty_transactions')
+          .select('*, loyalty_customers(customer_code, name, phone, email)')
+          .order('created_at', { ascending: false })
+          .limit(limit);
+        if (!error && Array.isArray(data)) {
+          return data.map((row) => ({
+            ...row,
+            customer_code: row.loyalty_customers ? row.loyalty_customers.customer_code : '',
+            customer_name: row.loyalty_customers ? row.loyalty_customers.name : '',
+            customer_phone: row.loyalty_customers ? row.loyalty_customers.phone : ''
+          }));
+        }
+      } catch (err) {
+        console.warn('fetchLoyaltyTransactions fallback:', err.message || err);
+      }
+    }
+    return getLoyaltyLocalDb().transactions.slice(0, limit);
+  }
+
+  async function fetchLoyaltyEmailQueue(limit = 40) {
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client
+          .from('loyalty_email_queue')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(limit);
+        if (!error && Array.isArray(data)) return data;
+      } catch (err) {
+        console.warn('fetchLoyaltyEmailQueue fallback:', err.message || err);
+      }
+    }
+    return getLoyaltyLocalDb().emails.slice(0, limit);
+  }
+
+  async function awardLoyaltyPoints({ customerCode, points, amountArs = null, source = 'admin', notes = '' }) {
+    const client = getClient();
+    const numericPoints = parseInt(points, 10);
+    if (!numericPoints) return { ok: false, error: 'Ingresá una cantidad de puntos distinta de 0.' };
+
+    if (client) {
+      try {
+        const { data, error } = await client.rpc('award_loyalty_points', {
+          p_customer_code: String(customerCode || '').trim(),
+          p_points: numericPoints,
+          p_amount_ars: amountArs !== null && amountArs !== '' ? Number(amountArs) : null,
+          p_source: source,
+          p_notes: String(notes || '').trim()
+        });
+        if (!error && data && typeof data === 'object') {
+          if (broadcastChannel && data.ok) {
+            broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+          }
+          return data;
+        }
+        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+          return { ok: false, error: error.message };
+        }
+      } catch (err) {
+        console.warn('award_loyalty_points RPC fallback:', err.message || err);
+      }
+    }
+
+    const db = getLoyaltyLocalDb();
+    const customer = db.customers.find((c) => c.customer_code.toUpperCase() === String(customerCode || '').trim().toUpperCase());
+    if (!customer) return { ok: false, error: 'No se encontró ese N° de cliente.' };
+    const newBal = customer.points_balance + numericPoints;
+    if (newBal < 0) return { ok: false, error: 'El saldo no puede quedar negativo.' };
+    customer.points_balance = newBal;
+    if (numericPoints > 0) customer.lifetime_points += numericPoints;
+    db.transactions.unshift({
+      id: 'tx-' + Date.now(),
+      customer_id: customer.id,
+      customer_code: customer.customer_code,
+      customer_name: customer.name,
+      delta_points: numericPoints,
+      tx_type: numericPoints > 0 ? 'earn' : 'adjust',
+      amount_ars: amountArs,
+      source,
+      notes,
+      created_at: new Date().toISOString()
+    });
+    saveLoyaltyLocalDb(db);
+    if (broadcastChannel) broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+    return {
+      ok: true,
+      customer_code: customer.customer_code,
+      name: customer.name,
+      delta_points: numericPoints,
+      points_balance: newBal
+    };
+  }
+
+  async function resolveLoyaltyRedemption(voucherCode, action) {
+    const client = getClient();
+    if (client) {
+      try {
+        const { data, error } = await client.rpc('resolve_loyalty_redemption', {
+          p_voucher_code: String(voucherCode || '').trim(),
+          p_action: action
+        });
+        if (!error && data && typeof data === 'object') {
+          if (broadcastChannel && data.ok) {
+            broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+          }
+          return data;
+        }
+        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+          return { ok: false, error: error.message };
+        }
+      } catch (err) {
+        console.warn('resolve_loyalty_redemption RPC fallback:', err.message || err);
+      }
+    }
+
+    const db = getLoyaltyLocalDb();
+    const tx = db.transactions.find((t) => t.voucher_code === String(voucherCode || '').trim().toUpperCase() && t.voucher_status === 'pending');
+    if (!tx) return { ok: false, error: 'Código de canje no encontrado o ya resuelto.' };
+    tx.voucher_status = action === 'deliver' ? 'delivered' : 'cancelled';
+    if (action === 'deliver') tx.delivered_at = new Date().toISOString();
+    const customer = db.customers.find((c) => c.id === tx.customer_id);
+    if (action === 'cancel' && customer) {
+      customer.points_balance += Math.abs(tx.delta_points);
+    }
+    saveLoyaltyLocalDb(db);
+    if (broadcastChannel) broadcastChannel.postMessage({ type: 'LOYALTY_UPDATED', timestamp: Date.now() });
+    return { ok: true, voucher_code: tx.voucher_code, voucher_status: tx.voucher_status, points_balance: customer ? customer.points_balance : 0 };
+  }
+
+  async function updateEmailQueueStatus(emailId, status) {
+    const client = getClient();
+    if (client) {
+      const { error } = await client
+        .from('loyalty_email_queue')
+        .update({
+          status,
+          sent_at: status === 'sent' ? new Date().toISOString() : null
+        })
+        .eq('id', emailId);
+      if (error) throw new Error(error.message || 'No se pudo actualizar el mail');
+      return true;
+    }
+    const db = getLoyaltyLocalDb();
+    const item = db.emails.find((e) => e.id === emailId);
+    if (item) {
+      item.status = status;
+      if (status === 'sent') item.sent_at = new Date().toISOString();
+      saveLoyaltyLocalDb(db);
+    }
+    return true;
+  }
+
+  function subscribeToLoyaltyChanges(onUpdate) {
+    if (typeof onUpdate !== 'function') return () => {};
+    const handleBroadcast = (event) => {
+      if (event.data && ['LOYALTY_UPDATED', 'LOYALTY_REWARDS_UPDATED', 'LOYALTY_SETTINGS_UPDATED'].includes(event.data.type)) {
+        onUpdate(event.data);
+      }
+    };
+    if (broadcastChannel) broadcastChannel.addEventListener('message', handleBroadcast);
+
+    const client = getClient();
+    let channel = null;
+    if (client && typeof client.channel === 'function') {
+      try {
+        channel = client
+          .channel('mery-loyalty-sync-' + Math.random().toString(36).slice(2, 7))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'loyalty_rewards' }, async () => {
+            await fetchLoyaltyRewards();
+            onUpdate({ type: 'LOYALTY_REWARDS_UPDATED' });
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'loyalty_customers' }, () => {
+            onUpdate({ type: 'LOYALTY_UPDATED' });
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'loyalty_transactions' }, () => {
+            onUpdate({ type: 'LOYALTY_UPDATED' });
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'loyalty_email_queue' }, () => {
+            onUpdate({ type: 'LOYALTY_UPDATED' });
+          })
+          .subscribe();
+      } catch (_) {}
+    }
+
+    return () => {
+      if (broadcastChannel) broadcastChannel.removeEventListener('message', handleBroadcast);
+      if (client && channel && typeof client.removeChannel === 'function') {
+        try { client.removeChannel(channel); } catch (_) {}
+      }
+    };
+  }
+
   global.MeryStore = {
     DEFAULT_MENU_SECTIONS,
     DEFAULT_SITE_VIDEOS,
@@ -2754,6 +3415,29 @@ const DEFAULT_MENU_SECTIONS = [
     claimRoulettePrize,
     sendRouletteVoucherNotification,
     fetchRouletteVouchers,
-    redeemRouletteVoucher
+    redeemRouletteVoucher,
+    // Club de Fidelización & Puntos
+    DEFAULT_LOYALTY_SETTINGS,
+    DEFAULT_LOYALTY_REWARDS,
+    getLoyaltySettings,
+    saveLoyaltySettings,
+    getActiveLoyaltyCode,
+    setActiveLoyaltyCode,
+    clearActiveLoyaltyCode,
+    getLoyaltyRewards,
+    fetchLoyaltyRewards,
+    saveLoyaltyReward,
+    deleteLoyaltyReward,
+    uploadRewardImage,
+    registerLoyaltyCustomer,
+    lookupLoyaltyCustomer,
+    requestLoyaltyRedemption,
+    fetchLoyaltyCustomers,
+    fetchLoyaltyTransactions,
+    fetchLoyaltyEmailQueue,
+    awardLoyaltyPoints,
+    resolveLoyaltyRedemption,
+    updateEmailQueueStatus,
+    subscribeToLoyaltyChanges
   };
 })(window);
