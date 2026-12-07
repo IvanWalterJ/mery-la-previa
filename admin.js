@@ -53,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const adminMenuTotalBadge = document.getElementById('adminMenuTotalBadge');
   const btnNavRoulette = document.getElementById('btnNavRoulette');
   const adminRouletteBadge = document.getElementById('adminRouletteBadge');
+  const btnNavLoyalty = document.getElementById('btnNavLoyalty');
+  const adminLoyaltyBadge = document.getElementById('adminLoyaltyBadge');
   const btnNavWhatsapp = document.getElementById('btnNavWhatsapp');
   const btnNavVideos = document.getElementById('btnNavVideos');
   const btnNavSectionImages = document.getElementById('btnNavSectionImages');
@@ -225,6 +227,13 @@ document.addEventListener('DOMContentLoaded', () => {
   let toastTimer = null;
   let pendingConfirmCallback = null;
   const urlCheckinParam = new URLSearchParams(window.location.search).get('checkin');
+  const urlClubParam = new URLSearchParams(window.location.search).get('club');
+  let loyaltySubTab = 'customers'; // 'customers' | 'redemptions' | 'rewards' | 'emails'
+  let loyaltySearchQuery = '';
+  let cachedLoyaltyCustomers = [];
+  let cachedLoyaltyTransactions = [];
+  let cachedLoyaltyEmails = [];
+  let cachedLoyaltyRewards = [];
 
   // Global operational & reservation state declarations (avoids TDZ on early render)
   let activeResFilter = 'Todas';
@@ -374,6 +383,8 @@ document.addEventListener('DOMContentLoaded', () => {
       targetHash = '#reservas';
     } else if (activeTab === 'roulette') {
       targetHash = '#ruleta';
+    } else if (activeTab === 'loyalty') {
+      targetHash = '#club';
     } else if (activeTab === 'whatsapp') {
       targetHash = '#whatsapp';
     } else if (activeTab === 'videos') {
@@ -403,6 +414,8 @@ document.addEventListener('DOMContentLoaded', () => {
       targetTab = 'reservations';
     } else if (hash === '#ruleta' || hash === '#promos') {
       targetTab = 'roulette';
+    } else if (hash === '#club' || hash === '#puntos') {
+      targetTab = 'loyalty';
     } else if (hash === '#whatsapp') {
       targetTab = 'whatsapp';
     } else if (hash === '#videos') {
@@ -422,7 +435,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const savedRaw = localStorage.getItem(STORAGE_KEY_ADMIN_TAB);
         if (savedRaw) {
           const saved = JSON.parse(savedRaw);
-          if (saved && ['category', 'reservations', 'roulette', 'whatsapp', 'videos', 'section-images'].includes(saved.tab)) {
+          if (saved && ['category', 'reservations', 'roulette', 'loyalty', 'whatsapp', 'videos', 'section-images'].includes(saved.tab)) {
             targetTab = saved.tab;
             if (saved.categoryId) targetCategory = saved.categoryId;
           }
@@ -472,6 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAdminSidebar();
         if (activeTab === 'reservations') renderReservationsWorkspace();
         else if (activeTab === 'roulette') renderRouletteWorkspace();
+        else if (activeTab === 'loyalty') renderLoyaltyWorkspace();
         else if (activeTab === 'whatsapp') renderWhatsappWorkspace();
         else if (activeTab === 'videos') renderVideosWorkspace();
         else if (activeTab === 'section-images') renderSectionImagesWorkspace();
@@ -964,6 +978,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderReservationsWorkspace();
       } else if (activeTab === 'roulette') {
         renderRouletteWorkspace();
+      } else if (activeTab === 'loyalty') {
+        renderLoyaltyWorkspace();
       } else if (activeTab === 'whatsapp') {
         renderWhatsappWorkspace();
       } else if (activeTab === 'videos') {
@@ -991,6 +1007,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }).catch(() => {});
 
+      if (typeof window.MeryStore.fetchLoyaltyTransactions === 'function') {
+        Promise.all([
+          window.MeryStore.fetchLoyaltyCustomers(),
+          window.MeryStore.fetchLoyaltyRewards(),
+          window.MeryStore.fetchLoyaltyTransactions(80),
+          window.MeryStore.fetchLoyaltyEmailQueue(50)
+        ]).then(([custs, rews, txs, mails]) => {
+          cachedLoyaltyCustomers = Array.isArray(custs) ? custs : [];
+          cachedLoyaltyRewards = Array.isArray(rews) ? rews : [];
+          cachedLoyaltyTransactions = Array.isArray(txs) ? txs : [];
+          cachedLoyaltyEmails = Array.isArray(mails) ? mails : [];
+          updateLoyaltyBadge();
+          if (activeTab === 'loyalty') renderLoyaltyWorkspace();
+        }).catch(() => {});
+      }
       if (typeof window.MeryStore.fetchSiteSettingsFromSupabase === 'function') {
         window.MeryStore.fetchSiteSettingsFromSupabase().then(() => {
           if (activeTab === 'videos') renderVideosWorkspace();
@@ -1103,6 +1134,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (typeof window.MeryStore.subscribeToLoyaltyChanges === 'function') {
+    window.MeryStore.subscribeToLoyaltyChanges(() => {
+      refreshLoyaltyAdminData(activeTab === 'loyalty');
+    });
+  }
+
   // 4. LEFT SIDEBAR & COMPACT NAVIGATION
   function updateMenuTotalBadge() {
     if (!adminMenuTotalBadge) return;
@@ -1124,11 +1161,33 @@ document.addEventListener('DOMContentLoaded', () => {
     btnNavReservations?.classList.toggle('active', activeTab === 'reservations');
     btnNavMenu?.classList.toggle('active', activeTab === 'category');
     btnNavRoulette?.classList.toggle('active', activeTab === 'roulette');
+    btnNavLoyalty?.classList.toggle('active', activeTab === 'loyalty');
     btnNavWhatsapp?.classList.toggle('active', activeTab === 'whatsapp');
     btnNavVideos?.classList.toggle('active', activeTab === 'videos');
     btnNavSectionImages?.classList.toggle('active', activeTab === 'section-images');
     updateMenuTotalBadge();
     updateRouletteBadge();
+    updateLoyaltyBadge();
+  }
+
+  function updateLoyaltyBadge() {
+    if (!adminLoyaltyBadge) return;
+    const pendingCount = cachedLoyaltyTransactions.filter(
+      (t) => t.tx_type === 'redeem' && t.voucher_status === 'pending'
+    ).length;
+    adminLoyaltyBadge.textContent = String(pendingCount);
+    adminLoyaltyBadge.title = `${pendingCount} canjes pendientes de entregar`;
+  }
+
+  if (btnNavLoyalty) {
+    btnNavLoyalty.addEventListener('click', () => {
+      stopWaPolling();
+      activeTab = 'loyalty';
+      renderAdminSidebar();
+      renderLoyaltyWorkspace();
+      persistActiveTabState();
+      closeAdminMobileMenu();
+    });
   }
 
   if (btnNavRoulette) {
@@ -2313,6 +2372,581 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast(editId ? '✓ Premio actualizado' : '✓ Premio agregado a la ruleta');
       closePrizeModal();
       renderRouletteWorkspace();
+    });
+  }
+
+  // ===========================================================================
+  // 4b-bis. CLUB & PUNTOS MANAGEMENT WORKSPACE
+  // ===========================================================================
+  const adminRewardModal = document.getElementById('adminRewardModal');
+  const rewardModalHeading = document.getElementById('rewardModalHeading');
+  const adminRewardForm = document.getElementById('adminRewardForm');
+  const rewardEditId = document.getElementById('rewardEditId');
+  const rewardTitleInput = document.getElementById('rewardTitleInput');
+  const rewardDescInput = document.getElementById('rewardDescInput');
+  const rewardPointsInput = document.getElementById('rewardPointsInput');
+  const rewardStockInput = document.getElementById('rewardStockInput');
+  const rewardOrderInput = document.getElementById('rewardOrderInput');
+  const rewardImageFileInput = document.getElementById('rewardImageFileInput');
+  const rewardImagePreview = document.getElementById('rewardImagePreview');
+  const rewardImageUrlInput = document.getElementById('rewardImageUrlInput');
+  const rewardActiveCheckbox = document.getElementById('rewardActiveCheckbox');
+  const btnCloseRewardModal = document.getElementById('btnCloseRewardModal');
+  const btnCancelRewardModal = document.getElementById('btnCancelRewardModal');
+
+  const adminAwardPointsModal = document.getElementById('adminAwardPointsModal');
+  const adminAwardPointsForm = document.getElementById('adminAwardPointsForm');
+  const awardCustomerCodeInput = document.getElementById('awardCustomerCodeInput');
+  const awardCustomerNameLabel = document.getElementById('awardCustomerNameLabel');
+  const awardCustomerCodeLabel = document.getElementById('awardCustomerCodeLabel');
+  const awardCustomerBalanceLabel = document.getElementById('awardCustomerBalanceLabel');
+  const awardAmountArsInput = document.getElementById('awardAmountArsInput');
+  const awardConversionHint = document.getElementById('awardConversionHint');
+  const awardPointsInput = document.getElementById('awardPointsInput');
+  const awardNotesInput = document.getElementById('awardNotesInput');
+  const btnCloseAwardPointsModal = document.getElementById('btnCloseAwardPointsModal');
+  const btnCancelAwardPointsModal = document.getElementById('btnCancelAwardPointsModal');
+  const adminNewClubMemberModal = document.getElementById('adminNewClubMemberModal');
+  const adminNewClubMemberForm = document.getElementById('adminNewClubMemberForm');
+  const btnCloseNewClubMemberModal = document.getElementById('btnCloseNewClubMemberModal');
+  const btnCancelNewClubMemberModal = document.getElementById('btnCancelNewClubMemberModal');
+
+  async function refreshLoyaltyAdminData(rerender = false) {
+    if (!window.MeryStore || typeof window.MeryStore.fetchLoyaltyCustomers !== 'function') return;
+    try {
+      const [custs, rews, txs, mails] = await Promise.all([
+        window.MeryStore.fetchLoyaltyCustomers(),
+        window.MeryStore.fetchLoyaltyRewards(),
+        window.MeryStore.fetchLoyaltyTransactions(80),
+        window.MeryStore.fetchLoyaltyEmailQueue(50)
+      ]);
+      cachedLoyaltyCustomers = Array.isArray(custs) ? custs : [];
+      cachedLoyaltyRewards = Array.isArray(rews) ? rews : [];
+      cachedLoyaltyTransactions = Array.isArray(txs) ? txs : [];
+      cachedLoyaltyEmails = Array.isArray(mails) ? mails : [];
+      updateLoyaltyBadge();
+      if (rerender && activeTab === 'loyalty') {
+        renderLoyaltyWorkspace(false);
+      }
+    } catch (_) {}
+  }
+
+  function openRewardModal(reward = null) {
+    if (!adminRewardModal) return;
+    if (reward) {
+      if (rewardModalHeading) rewardModalHeading.textContent = 'Editar premio del Club';
+      if (rewardEditId) rewardEditId.value = reward.id || '';
+      if (rewardTitleInput) rewardTitleInput.value = reward.title || '';
+      if (rewardDescInput) rewardDescInput.value = reward.description || '';
+      if (rewardPointsInput) rewardPointsInput.value = reward.points_cost || 3000;
+      if (rewardStockInput) rewardStockInput.value = (reward.stock === null || typeof reward.stock === 'undefined') ? '' : reward.stock;
+      if (rewardOrderInput) rewardOrderInput.value = reward.sort_order || 1;
+      if (rewardImageUrlInput) rewardImageUrlInput.value = reward.image_url || 'assets/img/cocktails-neon.webp';
+      if (rewardImagePreview) rewardImagePreview.src = reward.image_url || 'assets/img/cocktails-neon.webp';
+      if (rewardActiveCheckbox) rewardActiveCheckbox.checked = reward.active !== false;
+    } else {
+      if (rewardModalHeading) rewardModalHeading.textContent = 'Nuevo premio del Club';
+      if (rewardEditId) rewardEditId.value = '';
+      if (rewardTitleInput) rewardTitleInput.value = '';
+      if (rewardDescInput) rewardDescInput.value = '';
+      if (rewardPointsInput) rewardPointsInput.value = 3000;
+      if (rewardStockInput) rewardStockInput.value = '';
+      if (rewardOrderInput) rewardOrderInput.value = (cachedLoyaltyRewards.length || 0) + 1;
+      if (rewardImageUrlInput) rewardImageUrlInput.value = 'assets/img/cocktails-neon.webp';
+      if (rewardImagePreview) rewardImagePreview.src = 'assets/img/cocktails-neon.webp';
+      if (rewardActiveCheckbox) rewardActiveCheckbox.checked = true;
+    }
+    if (rewardImageFileInput) rewardImageFileInput.value = '';
+    adminRewardModal.hidden = false;
+  }
+
+  function closeRewardModal() {
+    if (adminRewardModal) adminRewardModal.hidden = true;
+  }
+
+  if (btnCloseRewardModal) btnCloseRewardModal.addEventListener('click', closeRewardModal);
+  if (btnCancelRewardModal) btnCancelRewardModal.addEventListener('click', closeRewardModal);
+
+  if (rewardImageFileInput) {
+    rewardImageFileInput.addEventListener('change', async () => {
+      const file = rewardImageFileInput.files && rewardImageFileInput.files[0];
+      if (!file || !window.MeryStore) return;
+      try {
+        showToast('Optimizando foto a WebP...');
+        const url = await window.MeryStore.uploadRewardImage(file);
+        if (rewardImageUrlInput) rewardImageUrlInput.value = url;
+        if (rewardImagePreview) rewardImagePreview.src = url;
+        showToast('✓ Foto lista');
+      } catch (err) {
+        showToast('Error al subir imagen: ' + (err.message || err));
+      }
+    });
+  }
+
+  if (adminRewardForm) {
+    adminRewardForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.MeryStore) return;
+      const editId = (rewardEditId?.value || '').trim();
+      const title = (rewardTitleInput?.value || '').trim();
+      if (!title) return;
+      const payload = {
+        id: editId || slugify(title) + '-' + Date.now().toString(36).slice(-4),
+        title,
+        description: (rewardDescInput?.value || '').trim(),
+        points_cost: parseInt(rewardPointsInput?.value || '3000', 10),
+        stock: rewardStockInput?.value === '' ? null : parseInt(rewardStockInput.value, 10),
+        sort_order: parseInt(rewardOrderInput?.value || '1', 10),
+        image_url: (rewardImageUrlInput?.value || 'assets/img/cocktails-neon.webp').trim(),
+        active: Boolean(rewardActiveCheckbox?.checked)
+      };
+      try {
+        await window.MeryStore.saveLoyaltyReward(payload);
+        closeRewardModal();
+        showToast(editId ? '✓ Premio actualizado' : '✓ Premio agregado al catálogo');
+        await refreshLoyaltyAdminData(true);
+      } catch (err) {
+        showToast('Error al guardar premio: ' + (err.message || err));
+      }
+    });
+  }
+
+  function openAwardPointsModal(customer) {
+    if (!adminAwardPointsModal || !customer) return;
+    const settings = window.MeryStore ? window.MeryStore.getLoyaltySettings() : { pointsPer1000Ars: 100 };
+    const rate = Number(settings.pointsPer1000Ars || 100);
+    if (awardCustomerCodeInput) awardCustomerCodeInput.value = customer.customer_code;
+    if (awardCustomerNameLabel) awardCustomerNameLabel.textContent = customer.name || '-';
+    if (awardCustomerCodeLabel) awardCustomerCodeLabel.textContent = customer.customer_code;
+    if (awardCustomerBalanceLabel) awardCustomerBalanceLabel.textContent = `${Number(customer.points_balance || 0).toLocaleString('es-AR')} pts`;
+    if (awardAmountArsInput) awardAmountArsInput.value = '';
+    if (awardPointsInput) awardPointsInput.value = Number(settings.pointsPerVisit || 1000);
+    if (awardNotesInput) awardNotesInput.value = '';
+    if (awardConversionHint) awardConversionHint.textContent = `Regla actual: ${rate} pts cada $1.000 ARS`;
+    adminAwardPointsModal.hidden = false;
+  }
+
+  function closeAwardPointsModal() {
+    if (adminAwardPointsModal) adminAwardPointsModal.hidden = true;
+  }
+
+  if (btnCloseAwardPointsModal) btnCloseAwardPointsModal.addEventListener('click', closeAwardPointsModal);
+  if (btnCancelAwardPointsModal) btnCancelAwardPointsModal.addEventListener('click', closeAwardPointsModal);
+
+  if (awardAmountArsInput) {
+    awardAmountArsInput.addEventListener('input', () => {
+      const amount = Number(awardAmountArsInput.value);
+      if (!amount || amount <= 0) return;
+      const settings = window.MeryStore ? window.MeryStore.getLoyaltySettings() : { pointsPer1000Ars: 100 };
+      const rate = Number(settings.pointsPer1000Ars || 100);
+      const calc = Math.max(10, Math.round((amount / 1000) * rate));
+      if (awardPointsInput) awardPointsInput.value = calc;
+    });
+  }
+
+  document.querySelectorAll('[data-quick-pts]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (awardPointsInput) awardPointsInput.value = btn.getAttribute('data-quick-pts');
+    });
+  });
+
+  if (adminAwardPointsForm) {
+    adminAwardPointsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.MeryStore) return;
+      const code = (awardCustomerCodeInput?.value || '').trim();
+      const points = parseInt(awardPointsInput?.value || '0', 10);
+      const amount = awardAmountArsInput?.value || null;
+      const notes = (awardNotesInput?.value || '').trim();
+      const res = await window.MeryStore.awardLoyaltyPoints({
+        customerCode: code,
+        points,
+        amountArs: amount,
+        source: 'admin',
+        notes
+      });
+      if (!res || !res.ok) {
+        showToast((res && res.error) || 'No se pudieron acreditar los puntos');
+        return;
+      }
+      closeAwardPointsModal();
+      showToast(`✓ ${points > 0 ? '+' : ''}${points} pts a ${res.customer_code} (Saldo: ${Number(res.points_balance).toLocaleString('es-AR')} pts)`);
+      await refreshLoyaltyAdminData(true);
+    });
+  }
+
+  function renderLoyaltyWorkspace(shouldFetchRemote = true) {
+    if (!sectionsContainer) return;
+    activeTab = 'loyalty';
+    persistActiveTabState();
+    renderAdminSidebar();
+
+    if (activeCategoryTitle) activeCategoryTitle.textContent = 'Club Mery & Canje de Puntos';
+    if (activeCategoryCount) {
+      activeCategoryCount.textContent = 'Gestioná socios, acreditá puntos en caja, validá canjes, editá premios y revisá mails automáticos';
+    }
+    if (btnRenameActiveCat) btnRenameActiveCat.hidden = true;
+    if (btnDeleteActiveCat) btnDeleteActiveCat.hidden = true;
+    if (btnNewDish) btnNewDish.hidden = true;
+    if (adminSearchInput) adminSearchInput.hidden = true;
+    if (adminSearchInput?.parentElement) adminSearchInput.parentElement.hidden = true;
+
+    if (shouldFetchRemote) {
+      refreshLoyaltyAdminData(true);
+    }
+
+    const rewards = cachedLoyaltyRewards.length > 0
+      ? cachedLoyaltyRewards
+      : (window.MeryStore ? window.MeryStore.getLoyaltyRewards() : []);
+    const pendingRedemptions = cachedLoyaltyTransactions.filter(
+      (t) => t.tx_type === 'redeem' && t.voucher_status === 'pending'
+    );
+    const totalPointsCirculating = cachedLoyaltyCustomers.reduce((s, c) => s + Number(c.points_balance || 0), 0);
+    const queuedEmailsCount = cachedLoyaltyEmails.filter((m) => m.status === 'queued').length;
+    const settings = window.MeryStore ? window.MeryStore.getLoyaltySettings() : {};
+
+    const q = loyaltySearchQuery.trim().toLowerCase();
+    const filteredCustomers = cachedLoyaltyCustomers.filter((c) => {
+      if (!q) return true;
+      return (
+        String(c.customer_code || '').toLowerCase().includes(q) ||
+        String(c.name || '').toLowerCase().includes(q) ||
+        String(c.email || '').toLowerCase().includes(q) ||
+        String(c.phone || '').toLowerCase().includes(q)
+      );
+    });
+
+    let bodyHtml = '';
+    if (loyaltySubTab === 'customers') {
+      bodyHtml = `
+        <div class="admin-loyalty-toolbar">
+          <div class="admin-loyalty-toolbar-left">
+            <input
+              type="search"
+              id="adminLoyaltySearchInput"
+              class="admin-input"
+              placeholder="Buscar por código (ej. ROBERTO56), nombre, teléfono o mail..."
+              value="${escapeHtml(loyaltySearchQuery)}"
+            />
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="btnLoyaltyScanQr" class="admin-btn-outline">📷 Escanear QR Club</button>
+            <button type="button" id="btnLoyaltyQuickAddCustomer" class="admin-btn-gold">+ Alta rápida de socio</button>
+          </div>
+        </div>
+        <div class="admin-loyalty-list">
+          ${filteredCustomers.length === 0
+            ? `<div class="admin-loyalty-card"><span>No hay socios que coincidan con la búsqueda.</span></div>`
+            : filteredCustomers.map((c) => `
+              <div class="admin-loyalty-card">
+                <div class="admin-loyalty-card-main">
+                  <span class="admin-loyalty-code-tag">${escapeHtml(c.customer_code)}</span>
+                  <div class="admin-loyalty-meta">
+                    <strong>${escapeHtml(c.name)}</strong>
+                    <span>${escapeHtml(c.phone)} • ${escapeHtml(c.email)}</span>
+                  </div>
+                </div>
+                <div class="admin-loyalty-card-actions">
+                  <span class="admin-loyalty-pts-pill">${Number(c.points_balance || 0).toLocaleString('es-AR')} pts</span>
+                  <button type="button" class="admin-btn-gold" data-award-customer="${escapeHtml(c.customer_code)}">+ Sumar puntos</button>
+                </div>
+              </div>
+            `).join('')}
+        </div>
+      `;
+    } else if (loyaltySubTab === 'redemptions') {
+      bodyHtml = `
+        <div class="admin-loyalty-list">
+          ${pendingRedemptions.length === 0
+            ? `<div class="admin-loyalty-card"><span>No hay canjes pendientes de entregar en este momento.</span></div>`
+            : pendingRedemptions.map((v) => `
+              <div class="admin-loyalty-card">
+                <div class="admin-loyalty-card-main">
+                  <span class="admin-loyalty-code-tag">${escapeHtml(v.voucher_code)}</span>
+                  <div class="admin-loyalty-meta">
+                    <strong>${escapeHtml(v.reward_title || 'Premio')}</strong>
+                    <span>Socio: ${escapeHtml(v.customer_code || '-')} ${v.customer_name ? `(${escapeHtml(v.customer_name)})` : ''} • ${Math.abs(Number(v.delta_points || 0)).toLocaleString('es-AR')} pts</span>
+                  </div>
+                </div>
+                <div class="admin-loyalty-card-actions">
+                  <button type="button" class="admin-btn-gold" data-deliver-voucher="${escapeHtml(v.voucher_code)}">Entregar ✓</button>
+                  <button type="button" class="admin-btn-outline" data-cancel-voucher="${escapeHtml(v.voucher_code)}">Cancelar y devolver</button>
+                </div>
+              </div>
+            `).join('')}
+        </div>
+      `;
+    } else if (loyaltySubTab === 'rewards') {
+      bodyHtml = `
+        <div class="admin-loyalty-toolbar">
+          <span class="admin-label-muted">Modificá fotos, puntos y premios que ven los clientes en "Canje de Puntos"</span>
+          <button type="button" id="btnAddLoyaltyReward" class="admin-btn-gold">+ Nuevo premio</button>
+        </div>
+        <div class="admin-loyalty-list">
+          ${rewards.map((r) => `
+            <div class="admin-loyalty-card">
+              <div class="admin-loyalty-card-main">
+                <img src="${escapeHtml(r.image_url || 'assets/img/cocktails-neon.webp')}" alt="${escapeHtml(r.title)}" class="admin-loyalty-reward-thumb" />
+                <div class="admin-loyalty-meta">
+                  <strong>${escapeHtml(r.title)} ${r.active === false ? '(Pausado)' : ''}</strong>
+                  <span>${escapeHtml(r.description || 'Sin descripción')} • Stock: ${r.stock === null || typeof r.stock === 'undefined' ? 'Ilimitado' : r.stock}</span>
+                </div>
+              </div>
+              <div class="admin-loyalty-card-actions">
+                <span class="admin-loyalty-pts-pill">${Number(r.points_cost || 0).toLocaleString('es-AR')} pts</span>
+                <button type="button" class="admin-btn-outline" data-edit-reward="${escapeHtml(r.id)}">Editar</button>
+                <button type="button" class="admin-btn-danger" data-delete-reward="${escapeHtml(r.id)}">Eliminar</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <form id="adminLoyaltySettingsForm" class="admin-roulette-settings-grid">
+          <div class="admin-form-group">
+            <label for="loyaltyPointsPer1000Input">Puntos cada \$1.000 ARS consumidos</label>
+            <input type="number" id="loyaltyPointsPer1000Input" class="admin-input" min="1" value="${Number(settings.pointsPer1000Ars || 100)}" />
+          </div>
+          <div class="admin-form-group">
+            <label for="loyaltyPointsPerVisitInput">Puntos por defecto al acreditar rápido</label>
+            <input type="number" id="loyaltyPointsPerVisitInput" class="admin-input" min="1" value="${Number(settings.pointsPerVisit || 1000)}" />
+          </div>
+          <div class="admin-form-group">
+            <label for="loyaltyNearPctInput">Umbral mail "Estás cerca del premio" (%)</label>
+            <input type="number" id="loyaltyNearPctInput" class="admin-input" min="10" max="99" value="${Number(settings.nearRewardThresholdPct || 70)}" />
+          </div>
+          <div class="admin-form-group" style="display: flex; align-items: flex-end; gap: 12px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="checkbox" id="loyaltyAutoEmailChk" ${settings.autoEmailEnabled !== false ? 'checked' : ''} />
+              <span>Encolar mails automáticos</span>
+            </label>
+            <button type="submit" class="admin-btn-gold">Guardar reglas</button>
+          </div>
+        </form>
+
+        <div class="admin-loyalty-list">
+          ${cachedLoyaltyEmails.length === 0
+            ? `<div class="admin-loyalty-card"><span>Todavía no se generaron mails automáticos en la cola.</span></div>`
+            : cachedLoyaltyEmails.map((m) => `
+              <div class="admin-loyalty-card">
+                <div class="admin-loyalty-meta" style="flex: 1;">
+                  <strong>${escapeHtml(m.subject)}</strong>
+                  <span>Para: ${escapeHtml(m.recipient_email)} (${escapeHtml(m.customer_code)}) • Plantilla: ${escapeHtml(m.template_key)} • Estado: ${escapeHtml(m.status)}</span>
+                  <span style="margin-top: 4px; color: var(--q-cream);">${escapeHtml(m.body_preview)}</span>
+                </div>
+                <div class="admin-loyalty-card-actions">
+                  ${m.status === 'queued'
+                    ? `<button type="button" class="admin-btn-outline" data-mark-email-sent="${escapeHtml(m.id)}">Marcar enviado ✓</button>`
+                    : `<span class="admin-loyalty-code-tag">${escapeHtml(m.status)}</span>`}
+                </div>
+              </div>
+            `).join('')}
+        </div>
+
+        <details class="admin-loyalty-tech-box">
+          <summary style="cursor: pointer; font-weight: 600; color: var(--q-gold);">🔌 Guía técnica de integración para el sistema de Nico (Mary Jane)</summary>
+          <p style="margin-top: 8px; font-size: 0.82rem; color: var(--q-cream-muted);">
+            Cuando el sistema de Mary Jane cierre una mesa con N° de cliente, solo necesita llamar a la RPC de Supabase <code>award_loyalty_points</code> usando la <code>service_role</code> key (nunca desde el navegador público):
+          </p>
+          <pre>POST https://auuwueojsqpyukfzmgcj.supabase.co/rest/v1/rpc/award_loyalty_points
+Headers:
+  apikey: &lt;SUPABASE_SERVICE_ROLE_KEY&gt;
+  Authorization: Bearer &lt;SUPABASE_SERVICE_ROLE_KEY&gt;
+  Content-Type: application/json
+Body:
+{
+  "p_customer_code": "ROBERTO56",
+  "p_points": 5000,
+  "p_amount_ars": 50000,
+  "p_source": "pos_nico",
+  "p_notes": "Ticket #1042 - Mary Jane"
+}</pre>
+        </details>
+      `;
+    }
+
+    sectionsContainer.innerHTML = `
+      <div class="admin-loyalty-container">
+        <div class="admin-kpi-row">
+          <div class="admin-kpi-card">
+            <span class="admin-kpi-num">${cachedLoyaltyCustomers.length}</span>
+            <span class="admin-kpi-label">Socios registrados</span>
+          </div>
+          <div class="admin-kpi-card">
+            <span class="admin-kpi-num">${totalPointsCirculating.toLocaleString('es-AR')}</span>
+            <span class="admin-kpi-label">Puntos activos</span>
+          </div>
+          <div class="admin-kpi-card ${pendingRedemptions.length > 0 ? 'kpi-highlight' : ''}">
+            <span class="admin-kpi-num">${pendingRedemptions.length}</span>
+            <span class="admin-kpi-label">Canjes pendientes</span>
+          </div>
+          <div class="admin-kpi-card">
+            <span class="admin-kpi-num">${queuedEmailsCount}</span>
+            <span class="admin-kpi-label">Mails en cola</span>
+          </div>
+        </div>
+
+        <div class="admin-loyalty-subtabs">
+          <button type="button" class="admin-loyalty-subtab ${loyaltySubTab === 'customers' ? 'active' : ''}" data-loyalty-sub="customers">Caja &amp; Socios</button>
+          <button type="button" class="admin-loyalty-subtab ${loyaltySubTab === 'redemptions' ? 'active' : ''}" data-loyalty-sub="redemptions">Canjes pendientes (${pendingRedemptions.length})</button>
+          <button type="button" class="admin-loyalty-subtab ${loyaltySubTab === 'rewards' ? 'active' : ''}" data-loyalty-sub="rewards">Premios del catálogo (${rewards.length})</button>
+          <button type="button" class="admin-loyalty-subtab ${loyaltySubTab === 'emails' ? 'active' : ''}" data-loyalty-sub="emails">Mails &amp; Nico (${queuedEmailsCount})</button>
+        </div>
+
+        ${bodyHtml}
+      </div>
+    `;
+
+    // Bind dynamic handlers inside Loyalty workspace
+    sectionsContainer.querySelectorAll('[data-loyalty-sub]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        loyaltySubTab = btn.getAttribute('data-loyalty-sub');
+        renderLoyaltyWorkspace(false);
+      });
+    });
+
+    const searchEl = document.getElementById('adminLoyaltySearchInput');
+    if (searchEl) {
+      searchEl.addEventListener('input', () => {
+        loyaltySearchQuery = searchEl.value;
+        const pos = searchEl.selectionStart;
+        renderLoyaltyWorkspace(false);
+        const reFocus = document.getElementById('adminLoyaltySearchInput');
+        if (reFocus) {
+          reFocus.focus();
+          if (typeof pos === 'number') reFocus.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    const btnScanQr = document.getElementById('btnLoyaltyScanQr');
+    if (btnScanQr) {
+      btnScanQr.addEventListener('click', () => openQrScannerModal(''));
+    }
+
+    const closeNewClubMemberModal = () => {
+      if (adminNewClubMemberModal) adminNewClubMemberModal.hidden = true;
+    };
+    if (btnCloseNewClubMemberModal) btnCloseNewClubMemberModal.onclick = closeNewClubMemberModal;
+    if (btnCancelNewClubMemberModal) btnCancelNewClubMemberModal.onclick = closeNewClubMemberModal;
+
+    if (adminNewClubMemberForm) {
+      adminNewClubMemberForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('newClubNameInput')?.value || '').trim();
+        const email = (document.getElementById('newClubEmailInput')?.value || '').trim();
+        const phone = (document.getElementById('newClubPhoneInput')?.value || '').trim();
+        const res = await window.MeryStore.registerLoyaltyCustomer({ name, email, phone });
+        if (!res || !res.ok) {
+          showToast((res && res.error) || 'No se pudo registrar al socio');
+          return;
+        }
+        closeNewClubMemberModal();
+        showToast(`✓ Socio listo: ${res.customer_code}`);
+        await refreshLoyaltyAdminData(true);
+      };
+    }
+
+    const btnQuickAdd = document.getElementById('btnLoyaltyQuickAddCustomer');
+    if (btnQuickAdd) {
+      btnQuickAdd.addEventListener('click', () => {
+        if (adminNewClubMemberForm) adminNewClubMemberForm.reset();
+        if (adminNewClubMemberModal) adminNewClubMemberModal.hidden = false;
+      });
+    }
+
+    sectionsContainer.querySelectorAll('[data-award-customer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-award-customer');
+        const cust = cachedLoyaltyCustomers.find((c) => c.customer_code === code);
+        if (cust) openAwardPointsModal(cust);
+      });
+    });
+
+    sectionsContainer.querySelectorAll('[data-deliver-voucher]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.getAttribute('data-deliver-voucher');
+        const res = await window.MeryStore.resolveLoyaltyRedemption(code, 'deliver');
+        if (!res || !res.ok) {
+          showToast((res && res.error) || 'No se pudo entregar el canje');
+          return;
+        }
+        showToast(`✓ Canje ${code} marcado como entregado`);
+        await refreshLoyaltyAdminData(true);
+      });
+    });
+
+    sectionsContainer.querySelectorAll('[data-cancel-voucher]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-cancel-voucher');
+        openConfirmModal({
+          title: '¿Cancelar canje y devolver puntos?',
+          message: `Se anulará el código ${code} y se reintegrarán los puntos al socio.`,
+          confirmLabel: 'Sí, cancelar y devolver',
+          onConfirm: async () => {
+            const res = await window.MeryStore.resolveLoyaltyRedemption(code, 'cancel');
+            if (!res || !res.ok) {
+              showToast((res && res.error) || 'Error al cancelar canje');
+              return;
+            }
+            showToast(`✓ Canje ${code} cancelado y puntos devueltos`);
+            await refreshLoyaltyAdminData(true);
+          }
+        });
+      });
+    });
+
+    const btnAddReward = document.getElementById('btnAddLoyaltyReward');
+    if (btnAddReward) {
+      btnAddReward.addEventListener('click', () => openRewardModal(null));
+    }
+
+    sectionsContainer.querySelectorAll('[data-edit-reward]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-edit-reward');
+        const found = rewards.find((r) => r.id === id);
+        if (found) openRewardModal(found);
+      });
+    });
+
+    sectionsContainer.querySelectorAll('[data-delete-reward]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-delete-reward');
+        openConfirmModal({
+          title: '¿Eliminar premio del catálogo?',
+          message: 'Los clientes ya no podrán ver ni canjear este premio.',
+          confirmLabel: 'Eliminar premio',
+          onConfirm: async () => {
+            await window.MeryStore.deleteLoyaltyReward(id);
+            showToast('✓ Premio eliminado');
+            await refreshLoyaltyAdminData(true);
+          }
+        });
+      });
+    });
+
+    const settingsForm = document.getElementById('adminLoyaltySettingsForm');
+    if (settingsForm) {
+      settingsForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        window.MeryStore.saveLoyaltySettings({
+          pointsPer1000Ars: parseInt(document.getElementById('loyaltyPointsPer1000Input')?.value || '100', 10),
+          pointsPerVisit: parseInt(document.getElementById('loyaltyPointsPerVisitInput')?.value || '1000', 10),
+          nearRewardThresholdPct: parseInt(document.getElementById('loyaltyNearPctInput')?.value || '70', 10),
+          autoEmailEnabled: Boolean(document.getElementById('loyaltyAutoEmailChk')?.checked)
+        });
+        showToast('✓ Reglas del Club actualizadas');
+      });
+    }
+
+    sectionsContainer.querySelectorAll('[data-mark-email-sent]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const emailId = btn.getAttribute('data-mark-email-sent');
+        await window.MeryStore.updateEmailQueueStatus(emailId, 'sent');
+        showToast('✓ Mail marcado como enviado');
+        await refreshLoyaltyAdminData(true);
+      });
     });
   }
 
@@ -4100,9 +4734,32 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  async function openClubMemberFromQr(clubCode) {
+    const clean = String(clubCode || '').trim().toUpperCase();
+    if (!clean) return;
+    closeQrScannerModal();
+    activeTab = 'loyalty';
+    loyaltySubTab = 'customers';
+    loyaltySearchQuery = clean;
+    renderAdminSidebar();
+    await refreshLoyaltyAdminData(true);
+    const matched = cachedLoyaltyCustomers.find((c) => String(c.customer_code || '').toUpperCase() === clean);
+    if (matched) {
+      openAwardPointsModal(matched);
+      showToast(`★ Socio Club Mery encontrado: ${matched.name} (${matched.customer_code})`);
+    } else {
+      showToast(`No encontramos al socio ${clean}`);
+    }
+  }
+
   async function executeQrSearch(rawTerm) {
     if (!rawTerm) return;
     let term = String(rawTerm).trim();
+    if (term.includes('club=')) {
+      const clubCode = decodeURIComponent(term.split('club=')[1].split('&')[0]).trim();
+      await openClubMemberFromQr(clubCode);
+      return;
+    }
     // Support scanning raw URL or query param like ?checkin=MLP-8492 or ?reserva=MLP-8492
     if (term.includes('checkin=')) {
       term = term.split('checkin=')[1].split('&')[0];
@@ -4957,8 +5614,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Pending check-in helper
+  // Pending check-in & Club QR helper
   function checkAndHandlePendingCheckin() {
+    const pendingClub = sessionStorage.getItem('mery_pending_club') || urlClubParam;
+    if (pendingClub) {
+      sessionStorage.removeItem('mery_pending_club');
+      openClubMemberFromQr(pendingClub.trim());
+      return;
+    }
     const pendingCode = sessionStorage.getItem('mery_pending_checkin') || urlCheckinParam;
     if (pendingCode) {
       sessionStorage.removeItem('mery_pending_checkin');
@@ -4974,7 +5637,13 @@ document.addEventListener('DOMContentLoaded', () => {
     checkAndHandlePendingCheckin();
   } else {
     // Door Check-in Auth Enforcement: If not authenticated, store pending code and show clear notice
-    if (urlCheckinParam) {
+    if (urlClubParam) {
+      sessionStorage.setItem('mery_pending_club', urlClubParam.trim());
+      if (loginNoticeEl) {
+        loginNoticeEl.textContent = '🔒 Iniciá sesión para acreditar puntos al socio del Club';
+        loginNoticeEl.hidden = false;
+      }
+    } else if (urlCheckinParam) {
       sessionStorage.setItem('mery_pending_checkin', urlCheckinParam.trim());
       if (loginNoticeEl) {
         loginNoticeEl.textContent = '🔒 Iniciá sesión como administrador para validar el Pase VIP';

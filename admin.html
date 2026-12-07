@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="admin.css?v=20" />
+  <link rel="stylesheet" href="admin.css?v=21" />
   <style>
     /* Menu section (Tragos & Bebidas vs La Carta) badges in the admin panel */
     .admin-cat-pill-group {
@@ -199,6 +199,10 @@
             <button type="button" id="btnNavRoulette" class="admin-cat-pill">
               <span>Ruleta &amp; Promos</span>
               <span id="adminRouletteBadge" class="admin-cat-pill-count" style="background: rgba(224, 36, 52, 0.2); color: var(--q-red);">Activa</span>
+            </button>
+            <button type="button" id="btnNavLoyalty" class="admin-cat-pill">
+              <span>Club &amp; Puntos</span>
+              <span id="adminLoyaltyBadge" class="admin-cat-pill-count">0</span>
             </button>
             <button type="button" id="btnNavWhatsapp" class="admin-cat-pill">
               <span>WhatsApp y Señas</span>
@@ -992,10 +996,155 @@
     </div>
   </div>
 
+  <!-- ======================================================================
+       10. POPUP MODAL: LOYALTY REWARD CRUD & AWARD POINTS
+       ====================================================================== -->
+  <div id="adminRewardModal" class="admin-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="rewardModalHeading">
+    <div class="admin-modal-card admin-modal-md">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title-group">
+          <span class="diamond-dot"></span>
+          <h2 id="rewardModalHeading">Nuevo premio del Club</h2>
+        </div>
+        <button type="button" id="btnCloseRewardModal" class="admin-modal-close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="adminRewardForm" class="admin-form">
+        <input type="hidden" id="rewardEditId" />
+        <div class="admin-form-group">
+          <label for="rewardTitleInput">Nombre del premio *</label>
+          <input type="text" id="rewardTitleInput" class="admin-input" placeholder="Ej. 1 Hora de Barra Libre" required />
+        </div>
+        <div class="admin-form-group">
+          <label for="rewardDescInput">Descripción</label>
+          <textarea id="rewardDescInput" class="admin-input" rows="2" placeholder="Condiciones o detalle del premio"></textarea>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+          <div class="admin-form-group">
+            <label for="rewardPointsInput">Costo en puntos *</label>
+            <input type="number" id="rewardPointsInput" class="admin-input" min="1" step="100" value="3000" required />
+          </div>
+          <div class="admin-form-group">
+            <label for="rewardStockInput">Stock (vacío = ilimitado)</label>
+            <input type="number" id="rewardStockInput" class="admin-input" min="0" placeholder="Ilimitado" />
+          </div>
+          <div class="admin-form-group">
+            <label for="rewardOrderInput">Orden</label>
+            <input type="number" id="rewardOrderInput" class="admin-input" min="1" value="1" />
+          </div>
+        </div>
+        <div class="admin-form-group">
+          <label for="rewardImageFileInput">Foto del premio (se optimiza a WebP)</label>
+          <div class="admin-loyalty-img-row">
+            <img id="rewardImagePreview" src="assets/img/cocktails-neon.webp" alt="Vista previa del premio" class="admin-loyalty-img-preview" />
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 8px;">
+              <input type="file" id="rewardImageFileInput" accept="image/*" class="admin-input" />
+              <input type="hidden" id="rewardImageUrlInput" value="assets/img/cocktails-neon.webp" />
+            </div>
+          </div>
+        </div>
+        <label class="admin-checkbox-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+          <input type="checkbox" id="rewardActiveCheckbox" checked />
+          <span>Premio activo y visible para canjear</span>
+        </label>
+        <div class="admin-modal-actions" style="margin-top: 16px;">
+          <button type="button" id="btnCancelRewardModal" class="admin-btn-outline">Cancelar</button>
+          <button type="submit" id="btnSaveRewardModal" class="admin-btn-gold">Guardar premio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminAwardPointsModal" class="admin-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="awardPointsHeading">
+    <div class="admin-modal-card admin-modal-md">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title-group">
+          <span class="diamond-dot"></span>
+          <h2 id="awardPointsHeading">Acreditar puntos en caja</h2>
+        </div>
+        <button type="button" id="btnCloseAwardPointsModal" class="admin-modal-close" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="adminAwardPointsForm" class="admin-form">
+        <input type="hidden" id="awardCustomerCodeInput" />
+        <div class="admin-loyalty-award-banner">
+          <div>
+            <span class="admin-label-muted">Socio</span>
+            <strong id="awardCustomerNameLabel">-</strong>
+          </div>
+          <div>
+            <span class="admin-label-muted">Código</span>
+            <strong id="awardCustomerCodeLabel">-</strong>
+          </div>
+          <div>
+            <span class="admin-label-muted">Saldo actual</span>
+            <strong id="awardCustomerBalanceLabel">0 pts</strong>
+          </div>
+        </div>
+
+        <div class="admin-form-group">
+          <label for="awardAmountArsInput">Monto consumido en pesos (opcional — calcula puntos automático)</label>
+          <input type="number" id="awardAmountArsInput" class="admin-input" min="0" step="100" placeholder="Ej. 25000" />
+          <small id="awardConversionHint" style="color: var(--q-cream-muted); font-size: 0.74rem;"></small>
+        </div>
+
+        <div class="admin-form-group">
+          <label for="awardPointsInput">Puntos a sumar (o restar con negativo) *</label>
+          <input type="number" id="awardPointsInput" class="admin-input" step="50" value="1000" required />
+          <div class="admin-loyalty-quick-pts">
+            <button type="button" class="admin-btn-outline" data-quick-pts="1000">+1.000 pts</button>
+            <button type="button" class="admin-btn-outline" data-quick-pts="2500">+2.500 pts</button>
+            <button type="button" class="admin-btn-outline" data-quick-pts="5000">+5.000 pts</button>
+          </div>
+        </div>
+
+        <div class="admin-form-group">
+          <label for="awardNotesInput">Nota / Mesa / Ticket</label>
+          <input type="text" id="awardNotesInput" class="admin-input" placeholder="Ej. Mesa 4 — Cuenta cerrada" />
+        </div>
+
+        <div class="admin-modal-actions" style="margin-top: 16px;">
+          <button type="button" id="btnCancelAwardPointsModal" class="admin-btn-outline">Cancelar</button>
+          <button type="submit" id="btnSaveAwardPointsModal" class="admin-btn-gold">Acreditar puntos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminNewClubMemberModal" class="admin-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="newClubMemberHeading">
+    <div class="admin-modal-card admin-modal-md">
+      <div class="admin-modal-header">
+        <div class="admin-modal-title-group">
+          <span class="diamond-dot"></span>
+          <h2 id="newClubMemberHeading">Alta rápida de socio</h2>
+        </div>
+        <button type="button" id="btnCloseNewClubMemberModal" class="admin-modal-close" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="adminNewClubMemberForm" class="admin-form">
+        <div class="admin-form-group">
+          <label for="newClubNameInput">Nombre y apellido *</label>
+          <input type="text" id="newClubNameInput" class="admin-input" placeholder="Ej. Roberto Gómez" required minlength="2" />
+        </div>
+        <div class="admin-form-group">
+          <label for="newClubEmailInput">Email *</label>
+          <input type="email" id="newClubEmailInput" class="admin-input" placeholder="cliente@correo.com" required />
+        </div>
+        <div class="admin-form-group">
+          <label for="newClubPhoneInput">Teléfono / WhatsApp *</label>
+          <input type="tel" id="newClubPhoneInput" class="admin-input" placeholder="11 5555-4444" required minlength="8" />
+        </div>
+        <div class="admin-modal-actions" style="margin-top: 16px;">
+          <button type="button" id="btnCancelNewClubMemberModal" class="admin-btn-outline">Cancelar</button>
+          <button type="submit" class="admin-btn-gold">Generar N° de cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/qrcode.min.js"></script>
   <script src="assets/js/jsqr.min.js"></script>
-  <script src="supabase-config.js?v=26"></script>
-  <script src="admin.js?v=23"></script>
+  <script src="supabase-config.js?v=27"></script>
+  <script src="admin.js?v=24"></script>
 </body>
 </html>
