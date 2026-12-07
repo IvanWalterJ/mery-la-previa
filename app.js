@@ -79,6 +79,12 @@ const VIEW_CONFIG = {
     poster: 'assets/img/bottle-hero-isolated.webp',
     unmute: false
   },
+  loyalty: {
+    title: 'CLUB MERY<br />CANJE DE PUNTOS',
+    video: INITIAL_SHOWCASE_VARIANT.introVideo,
+    poster: INITIAL_SHOWCASE_VARIANT.introPoster,
+    unmute: false
+  },
   about: {
     title: 'NOSOTROS<br />MERY JANE',
     video: INITIAL_SHOWCASE_VARIANT.introVideo,
@@ -134,13 +140,18 @@ document.addEventListener('DOMContentLoaded', () => {
     'reservation': { view: 'reservation', openRoulette: false, hasSlug: true },
     'ruleta': { view: 'home', openRoulette: true, hasSlug: true },
     'promos': { view: 'home', openRoulette: true, hasSlug: true },
-    'roulette': { view: 'home', openRoulette: true, hasSlug: true }
+    'roulette': { view: 'home', openRoulette: true, hasSlug: true },
+    'club': { view: 'loyalty', openRoulette: false, hasSlug: true },
+    'puntos': { view: 'loyalty', openRoulette: false, hasSlug: true },
+    'canje': { view: 'loyalty', openRoulette: false, hasSlug: true },
+    'registrate': { view: 'loyalty', openRoulette: false, openRegister: true, hasSlug: true }
   };
 
   const VIEW_TO_PATH = {
     home: '/',
     drinks: '/tragos',
     menu: '/carta',
+    loyalty: '/club',
     about: '/nosotros',
     reservation: '/reservas'
   };
@@ -1134,7 +1145,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const floatingBackWrap = document.getElementById('qFloatingBackWrap');
     const floatingBackBtn = document.getElementById('btnFloatingBack');
-    const showFloatingBack = targetView === 'drinks' || targetView === 'menu' || targetView === 'about';
+    const showFloatingBack = targetView === 'drinks' || targetView === 'menu' || targetView === 'about' || targetView === 'loyalty';
     if (floatingBackWrap) {
       floatingBackWrap.setAttribute('aria-hidden', showFloatingBack ? 'false' : 'true');
     }
@@ -1204,7 +1215,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const navOrder = ['home', 'drinks', 'menu', 'about', 'reservation'];
+    const navOrder = ['home', 'drinks', 'menu', 'loyalty', 'about', 'reservation'];
     const oldIdx = navOrder.indexOf(currentView);
     const newIdx = navOrder.indexOf(targetView);
     const direction = newIdx >= oldIdx ? 'forward' : 'backward';
@@ -2262,12 +2273,582 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ===========================================================================
+  // CLUB MERY & CANJE DE PUNTOS (Public Registration, Pass & Redemption)
+  // ===========================================================================
+  const btnNavRegister = document.getElementById('btnNavRegister');
+  const btnOpenLoyaltyRegFromView = document.getElementById('btnOpenLoyaltyRegisterFromView');
+  const loyaltyRegisterDialog = document.getElementById('loyaltyRegisterDialog');
+  const loyaltyRegisterFormWrap = document.getElementById('loyaltyRegisterFormWrap');
+  const loyaltyRegisterSuccessWrap = document.getElementById('loyaltyRegisterSuccessWrap');
+  const loyaltyRegisterForm = document.getElementById('loyaltyRegisterForm');
+  const btnCloseLoyaltyRegister = document.getElementById('btnCloseLoyaltyRegister');
+  const btnSubmitLoyaltyRegister = document.getElementById('btnSubmitLoyaltyRegister');
+  const loyaltyRegisterError = document.getElementById('loyaltyRegisterError');
+  const loyaltyRegSuccessKicker = document.getElementById('loyaltyRegSuccessKicker');
+  const loyaltyRegSuccessTitle = document.getElementById('loyaltyRegSuccessTitle');
+  const loyaltyRegSuccessCode = document.getElementById('loyaltyRegSuccessCode');
+  const btnGoToLoyaltyFromDialog = document.getElementById('btnGoToLoyaltyFromDialog');
+  const btnOpenPassFromDialog = document.getElementById('btnOpenPassFromDialog');
+
+  const loyaltyGuestGate = document.getElementById('loyaltyGuestGate');
+  const loyaltyMemberPass = document.getElementById('loyaltyMemberPass');
+  const loyaltyLookupForm = document.getElementById('loyaltyLookupForm');
+  const loyaltyLookupInput = document.getElementById('loyaltyLookupInput');
+  const loyaltyLookupStatus = document.getElementById('loyaltyLookupStatus');
+  const loyaltyMemberName = document.getElementById('loyaltyMemberName');
+  const loyaltyMemberCode = document.getElementById('loyaltyMemberCode');
+  const loyaltyMemberCodeInline = document.getElementById('loyaltyMemberCodeInline');
+  const loyaltyMemberPoints = document.getElementById('loyaltyMemberPoints');
+  const loyaltyNextGoalText = document.getElementById('loyaltyNextGoalText');
+  const loyaltyNextGoalPct = document.getElementById('loyaltyNextGoalPct');
+  const loyaltyNextGoalFill = document.getElementById('loyaltyNextGoalFill');
+  const btnCopyLoyaltyCode = document.getElementById('btnCopyLoyaltyCode');
+  const btnSwitchLoyaltyAccount = document.getElementById('btnSwitchLoyaltyAccount');
+  const btnOpenClubPassPage = document.getElementById('btnOpenClubPassPage');
+  const btnRefreshLoyaltyPass = document.getElementById('btnRefreshLoyaltyPass');
+  const loyaltyVouchersBox = document.getElementById('loyaltyVouchersBox');
+  const loyaltyMyVouchersList = document.getElementById('loyaltyMyVouchersList');
+  const loyaltyRewardsGrid = document.getElementById('loyaltyRewardsGrid');
+
+  const loyaltyRedeemDialog = document.getElementById('loyaltyRedeemDialog');
+  const loyaltyRedeemConfirmWrap = document.getElementById('loyaltyRedeemConfirmWrap');
+  const loyaltyRedeemSuccessWrap = document.getElementById('loyaltyRedeemSuccessWrap');
+  const btnCloseLoyaltyRedeem = document.getElementById('btnCloseLoyaltyRedeem');
+  const btnCancelRedeemConfirm = document.getElementById('btnCancelRedeemConfirm');
+  const btnConfirmRedeemReward = document.getElementById('btnConfirmRedeemReward');
+  const btnDoneRedeemSuccess = document.getElementById('btnDoneRedeemSuccess');
+  const loyaltyRedeemTitle = document.getElementById('loyaltyRedeemTitle');
+  const loyaltyRedeemRewardDesc = document.getElementById('loyaltyRedeemRewardDesc');
+  const loyaltyRedeemCost = document.getElementById('loyaltyRedeemCost');
+  const loyaltyRedeemRemaining = document.getElementById('loyaltyRedeemRemaining');
+  const loyaltyRedeemError = document.getElementById('loyaltyRedeemError');
+  const loyaltyRedeemVoucherTitle = document.getElementById('loyaltyRedeemVoucherTitle');
+  const loyaltyRedeemVoucherCode = document.getElementById('loyaltyRedeemVoucherCode');
+
+  let activeLoyaltyProfile = null;
+  let activeLoyaltyRedemptions = [];
+  let pendingRedeemReward = null;
+
+  // Light-dismiss fallback for browsers without native <dialog closedby="any">
+  if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutsideDialog = (e, dlg) => {
+      const r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
+      let pressedOutside = false;
+      dlg.addEventListener('pointerdown', (e) => { pressedOutside = isOutsideDialog(e, dlg); });
+      dlg.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutsideDialog(e, dlg)) dlg.close();
+        pressedOutside = false;
+      });
+    });
+  }
+
+  // After-interaction validation & aria-invalid sync for registration form
+  function initAfterInteractionValidation(formEl) {
+    if (!formEl) return;
+    const syncFieldAria = (el) => {
+      if (!el.matches || !el.matches('input, select, textarea')) return;
+      let isInvalid = false;
+      try {
+        isInvalid = el.matches(':user-invalid');
+      } catch (_) {
+        isInvalid = el.classList.contains('user-invalid-fallback');
+      }
+      el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+      const errId = el.dataset ? el.dataset.error : '';
+      if (errId) {
+        const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== errId);
+        if (isInvalid) ids.push(errId);
+        if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+        else el.removeAttribute('aria-describedby');
+      }
+    };
+
+    const supportsUserInvalid = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('selector(:user-invalid)');
+    const dirtyFields = new WeakMap();
+
+    formEl.querySelectorAll('input, select, textarea').forEach((el) => el.setAttribute('aria-invalid', 'false'));
+
+    formEl.addEventListener('blur', (e) => {
+      const el = e.target;
+      if (!el.checkValidity) return;
+      if (!supportsUserInvalid) {
+        const st = dirtyFields.get(el) || { interacted: false };
+        if (st.interacted) el.classList.toggle('user-invalid-fallback', !el.validity.valid);
+      }
+      syncFieldAria(el);
+    }, true);
+
+    formEl.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el.checkValidity) return;
+      if (!supportsUserInvalid) {
+        dirtyFields.set(el, { interacted: true });
+        if (el.classList.contains('user-invalid-fallback')) {
+          el.classList.toggle('user-invalid-fallback', !el.validity.valid);
+        }
+      }
+      if (el.getAttribute('aria-invalid') === 'true') syncFieldAria(el);
+    });
+
+    formEl.addEventListener('invalid', (e) => {
+      const el = e.target;
+      if (!supportsUserInvalid) el.classList.add('user-invalid-fallback');
+      syncFieldAria(el);
+    }, true);
+
+    formEl.addEventListener('reset', () => {
+      setTimeout(() => {
+        formEl.querySelectorAll('input, select, textarea').forEach((el) => {
+          el.classList.remove('user-invalid-fallback');
+          syncFieldAria(el);
+        });
+      });
+    });
+  }
+
+  initAfterInteractionValidation(loyaltyRegisterForm);
+
+  function syncNavRegisterButton() {
+    if (!btnNavRegister) return;
+    if (activeLoyaltyProfile && activeLoyaltyProfile.customer_code) {
+      btnNavRegister.textContent = `MI CLUB (${activeLoyaltyProfile.customer_code})`;
+    } else {
+      btnNavRegister.textContent = 'REGISTRATE';
+    }
+  }
+
+  function renderLoyaltyQr(canvasId, customerCode, size = 110) {
+    if (!window.MeryStore || typeof window.MeryStore.renderQrCode !== 'function') return;
+    const origin = window.location.origin || 'http://localhost:3000';
+    const scanUrl = `${origin}/admin?club=${encodeURIComponent(customerCode)}`;
+    window.MeryStore.renderQrCode(canvasId, scanUrl, {
+      size,
+      colorDark: '#0d0e0d',
+      colorLight: '#ffffff',
+      margin: 2
+    });
+  }
+
+  function renderLoyaltyRewards() {
+    if (!loyaltyRewardsGrid || !window.MeryStore) return;
+    const rewards = (window.MeryStore.getLoyaltyRewards() || []).filter((r) => r.active !== false);
+    const balance = activeLoyaltyProfile ? Number(activeLoyaltyProfile.points_balance || 0) : null;
+
+    if (rewards.length === 0) {
+      loyaltyRewardsGrid.innerHTML = '<p class="q-res-intro">Todavía no hay premios configurados en el catálogo.</p>';
+      return;
+    }
+
+    loyaltyRewardsGrid.innerHTML = rewards.map((r) => {
+      const cost = Number(r.points_cost || 0);
+      const outOfStock = r.stock !== null && typeof r.stock === 'number' && r.stock <= 0;
+      const canRedeem = balance !== null && balance >= cost && !outOfStock;
+      let btnLabel = 'Registrate para canjear';
+      if (outOfStock) {
+        btnLabel = 'Sin stock temporalmente';
+      } else if (balance !== null) {
+        btnLabel = canRedeem
+          ? 'Canjear premio'
+          : `Te faltan ${(cost - balance).toLocaleString('es-AR')} pts`;
+      }
+      const stockTag = (r.stock !== null && typeof r.stock === 'number')
+        ? `<span class="q-loyalty-reward-stock">${outOfStock ? 'Agotado' : `Quedan ${r.stock} disponibles`}</span>`
+        : '';
+
+      return `
+        <article class="q-loyalty-reward-card">
+          <div class="q-loyalty-reward-media">
+            <img src="${escapeHtml(r.image_url || 'assets/img/cocktails-neon.webp')}" alt="${escapeHtml(r.title)}" loading="lazy" />
+            <span class="q-loyalty-reward-pts-badge">${cost.toLocaleString('es-AR')} pts</span>
+          </div>
+          <div class="q-loyalty-reward-body">
+            <h4>${escapeHtml(r.title)}</h4>
+            <p>${escapeHtml(r.description || '')}</p>
+            ${stockTag}
+            <button
+              type="button"
+              class="q-loyalty-redeem-btn"
+              data-redeem-reward="${escapeHtml(r.id)}"
+              ${(balance !== null && !canRedeem) || outOfStock ? 'disabled' : ''}
+            >${escapeHtml(btnLabel)}</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderLoyaltyMemberSection() {
+    syncNavRegisterButton();
+
+    if (!activeLoyaltyProfile) {
+      if (loyaltyGuestGate) loyaltyGuestGate.hidden = false;
+      if (loyaltyMemberPass) loyaltyMemberPass.hidden = true;
+      renderLoyaltyRewards();
+      return;
+    }
+
+    if (loyaltyGuestGate) loyaltyGuestGate.hidden = true;
+    if (loyaltyMemberPass) loyaltyMemberPass.hidden = false;
+
+    const code = activeLoyaltyProfile.customer_code;
+    const pts = Number(activeLoyaltyProfile.points_balance || 0);
+
+    if (loyaltyMemberName) loyaltyMemberName.textContent = activeLoyaltyProfile.name || 'Socio Club Mery';
+    if (loyaltyMemberCode) loyaltyMemberCode.textContent = code;
+    if (loyaltyMemberCodeInline) loyaltyMemberCodeInline.textContent = code;
+    if (loyaltyMemberPoints) loyaltyMemberPoints.textContent = pts.toLocaleString('es-AR');
+    if (btnOpenClubPassPage) btnOpenClubPassPage.href = `pase.html?club=${encodeURIComponent(code)}`;
+
+    renderLoyaltyQr('loyaltyMemberQrCanvas', code, 110);
+
+    // Progress toward next reward
+    const rewards = (window.MeryStore ? window.MeryStore.getLoyaltyRewards() : [])
+      .filter((r) => r.active !== false && (r.stock === null || r.stock > 0))
+      .sort((a, b) => a.points_cost - b.points_cost);
+
+    const nextTarget = rewards.find((r) => r.points_cost > pts);
+    const highestTarget = rewards[rewards.length - 1];
+    if (nextTarget) {
+      const pct = Math.min(100, Math.max(0, Math.round((pts / nextTarget.points_cost) * 100)));
+      const missing = nextTarget.points_cost - pts;
+      if (loyaltyNextGoalText) {
+        loyaltyNextGoalText.textContent = `Estás a ${missing.toLocaleString('es-AR')} pts de "${nextTarget.title}"`;
+      }
+      if (loyaltyNextGoalPct) loyaltyNextGoalPct.textContent = `${pct}%`;
+      if (loyaltyNextGoalFill) loyaltyNextGoalFill.style.width = `${pct}%`;
+    } else if (highestTarget && pts >= highestTarget.points_cost) {
+      if (loyaltyNextGoalText) loyaltyNextGoalText.textContent = `¡Desbloqueaste todos los premios disponibles!`;
+      if (loyaltyNextGoalPct) loyaltyNextGoalPct.textContent = '100%';
+      if (loyaltyNextGoalFill) loyaltyNextGoalFill.style.width = '100%';
+    } else {
+      if (loyaltyNextGoalText) loyaltyNextGoalText.textContent = 'Sumá puntos en tu próxima visita';
+      if (loyaltyNextGoalPct) loyaltyNextGoalPct.textContent = '0%';
+      if (loyaltyNextGoalFill) loyaltyNextGoalFill.style.width = '0%';
+    }
+
+    // Active / recent vouchers
+    if (loyaltyVouchersBox && loyaltyMyVouchersList) {
+      if (activeLoyaltyRedemptions.length > 0) {
+        loyaltyVouchersBox.hidden = false;
+        loyaltyMyVouchersList.innerHTML = activeLoyaltyRedemptions.map((v) => {
+          const st = v.voucher_status || 'pending';
+          const stLabel = st === 'delivered' ? 'Entregado ✓' : (st === 'cancelled' ? 'Cancelado' : 'Mostrar en barra');
+          return `
+            <div class="q-loyalty-voucher-chip">
+              <div>
+                <strong>${escapeHtml(v.voucher_code || '')}</strong> • ${escapeHtml(v.reward_title || 'Premio')}
+              </div>
+              <span class="q-loyalty-voucher-status q-loyalty-voucher-status--${escapeHtml(st)}">${escapeHtml(stLabel)}</span>
+            </div>
+          `;
+        }).join('');
+      } else {
+        loyaltyVouchersBox.hidden = true;
+        loyaltyMyVouchersList.innerHTML = '';
+      }
+    }
+
+    renderLoyaltyRewards();
+  }
+
+  async function refreshActiveLoyaltyCustomer(codeOverride) {
+    if (!window.MeryStore) return;
+    const code = codeOverride || window.MeryStore.getActiveLoyaltyCode();
+    if (!code) {
+      activeLoyaltyProfile = null;
+      activeLoyaltyRedemptions = [];
+      renderLoyaltyMemberSection();
+      return;
+    }
+    const res = await window.MeryStore.lookupLoyaltyCustomer(code);
+    if (res && res.found && res.customer) {
+      activeLoyaltyProfile = res.customer;
+      activeLoyaltyRedemptions = Array.isArray(res.redemptions) ? res.redemptions : [];
+      window.MeryStore.setActiveLoyaltyCode(res.customer.customer_code);
+    } else {
+      activeLoyaltyProfile = null;
+      activeLoyaltyRedemptions = [];
+    }
+    renderLoyaltyMemberSection();
+  }
+
+  function openLoyaltyRegisterDialog() {
+    if (!loyaltyRegisterDialog) return;
+    if (loyaltyRegisterFormWrap) loyaltyRegisterFormWrap.hidden = false;
+    if (loyaltyRegisterSuccessWrap) loyaltyRegisterSuccessWrap.hidden = true;
+    if (loyaltyRegisterError) {
+      loyaltyRegisterError.hidden = true;
+      loyaltyRegisterError.textContent = '';
+    }
+    if (loyaltyRegisterForm) loyaltyRegisterForm.reset();
+    if (typeof loyaltyRegisterDialog.showModal === 'function') {
+      loyaltyRegisterDialog.showModal();
+    } else {
+      loyaltyRegisterDialog.setAttribute('open', '');
+    }
+  }
+
+  function closeLoyaltyRegisterDialog() {
+    if (!loyaltyRegisterDialog) return;
+    if (typeof loyaltyRegisterDialog.close === 'function' && loyaltyRegisterDialog.open) {
+      loyaltyRegisterDialog.close();
+    } else {
+      loyaltyRegisterDialog.removeAttribute('open');
+    }
+  }
+
+  if (btnNavRegister) {
+    btnNavRegister.addEventListener('click', () => {
+      if (activeLoyaltyProfile && activeLoyaltyProfile.customer_code) {
+        navigateView('loyalty');
+      } else {
+        openLoyaltyRegisterDialog();
+      }
+    });
+  }
+
+  if (btnOpenLoyaltyRegFromView) {
+    btnOpenLoyaltyRegFromView.addEventListener('click', openLoyaltyRegisterDialog);
+  }
+  if (btnCloseLoyaltyRegister) {
+    btnCloseLoyaltyRegister.addEventListener('click', closeLoyaltyRegisterDialog);
+  }
+
+  if (loyaltyRegisterForm) {
+    loyaltyRegisterForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!loyaltyRegisterForm.checkValidity()) {
+        const firstInvalid = loyaltyRegisterForm.querySelector(':invalid');
+        if (firstInvalid) firstInvalid.focus();
+        return;
+      }
+      if (!window.MeryStore) return;
+
+      const name = (document.getElementById('loyaltyRegName')?.value || '').trim();
+      const email = (document.getElementById('loyaltyRegEmail')?.value || '').trim();
+      const phone = (document.getElementById('loyaltyRegPhone')?.value || '').trim();
+
+      if (btnSubmitLoyaltyRegister) {
+        btnSubmitLoyaltyRegister.disabled = true;
+        btnSubmitLoyaltyRegister.textContent = 'Generando tu código...';
+      }
+      if (loyaltyRegisterError) {
+        loyaltyRegisterError.hidden = true;
+        loyaltyRegisterError.textContent = '';
+      }
+
+      try {
+        const res = await window.MeryStore.registerLoyaltyCustomer({ name, email, phone });
+        if (!res || !res.ok) {
+          if (loyaltyRegisterError) {
+            loyaltyRegisterError.textContent = (res && res.error) || 'No pudimos completar el registro.';
+            loyaltyRegisterError.hidden = false;
+          }
+          return;
+        }
+
+        if (loyaltyRegisterFormWrap) loyaltyRegisterFormWrap.hidden = true;
+        if (loyaltyRegisterSuccessWrap) loyaltyRegisterSuccessWrap.hidden = false;
+        if (loyaltyRegSuccessKicker) {
+          loyaltyRegSuccessKicker.textContent = res.already_registered
+            ? '★ ¡YA ESTABAS REGISTRADO EN EL CLUB! ★'
+            : '★ ¡YA SOS DEL CLUB MERY! ★';
+        }
+        if (loyaltyRegSuccessTitle) {
+          loyaltyRegSuccessTitle.textContent = `${res.name} • Tu N° de cliente`;
+        }
+        if (loyaltyRegSuccessCode) {
+          loyaltyRegSuccessCode.textContent = res.customer_code;
+        }
+        if (btnOpenPassFromDialog) {
+          btnOpenPassFromDialog.href = `pase.html?club=${encodeURIComponent(res.customer_code)}`;
+        }
+        renderLoyaltyQr('loyaltyDialogQrCanvas', res.customer_code, 160);
+        await refreshActiveLoyaltyCustomer(res.customer_code);
+      } catch (err) {
+        if (loyaltyRegisterError) {
+          loyaltyRegisterError.textContent = err.message || 'Ocurrió un error al registrarte.';
+          loyaltyRegisterError.hidden = false;
+        }
+      } finally {
+        if (btnSubmitLoyaltyRegister) {
+          btnSubmitLoyaltyRegister.disabled = false;
+          btnSubmitLoyaltyRegister.textContent = 'Obtener mi N° de cliente';
+        }
+      }
+    });
+  }
+
+  if (btnGoToLoyaltyFromDialog) {
+    btnGoToLoyaltyFromDialog.addEventListener('click', () => {
+      closeLoyaltyRegisterDialog();
+      navigateView('loyalty');
+    });
+  }
+
+  if (loyaltyLookupForm) {
+    loyaltyLookupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.MeryStore) return;
+      const query = (loyaltyLookupInput?.value || '').trim();
+      if (!query) return;
+      if (loyaltyLookupStatus) {
+        loyaltyLookupStatus.hidden = true;
+        loyaltyLookupStatus.textContent = '';
+      }
+      const res = await window.MeryStore.lookupLoyaltyCustomer(query);
+      if (res && res.found && res.customer) {
+        window.MeryStore.setActiveLoyaltyCode(res.customer.customer_code);
+        activeLoyaltyProfile = res.customer;
+        activeLoyaltyRedemptions = Array.isArray(res.redemptions) ? res.redemptions : [];
+        renderLoyaltyMemberSection();
+      } else if (loyaltyLookupStatus) {
+        loyaltyLookupStatus.textContent = 'No encontramos ningún socio con ese código, email o teléfono.';
+        loyaltyLookupStatus.hidden = false;
+      }
+    });
+  }
+
+  if (btnCopyLoyaltyCode) {
+    btnCopyLoyaltyCode.addEventListener('click', () => {
+      if (!activeLoyaltyProfile) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(activeLoyaltyProfile.customer_code).catch(() => {});
+      }
+      btnCopyLoyaltyCode.textContent = '¡Copiado!';
+      setTimeout(() => { btnCopyLoyaltyCode.textContent = 'Copiar código'; }, 1800);
+    });
+  }
+
+  if (btnSwitchLoyaltyAccount) {
+    btnSwitchLoyaltyAccount.addEventListener('click', () => {
+      if (window.MeryStore) window.MeryStore.clearActiveLoyaltyCode();
+      activeLoyaltyProfile = null;
+      activeLoyaltyRedemptions = [];
+      renderLoyaltyMemberSection();
+    });
+  }
+
+  if (btnRefreshLoyaltyPass) {
+    btnRefreshLoyaltyPass.addEventListener('click', () => refreshActiveLoyaltyCustomer());
+  }
+
+  function openRedeemDialog(reward) {
+    if (!loyaltyRedeemDialog || !activeLoyaltyProfile || !reward) return;
+    pendingRedeemReward = reward;
+    const pts = Number(activeLoyaltyProfile.points_balance || 0);
+    const cost = Number(reward.points_cost || 0);
+    if (loyaltyRedeemConfirmWrap) loyaltyRedeemConfirmWrap.hidden = false;
+    if (loyaltyRedeemSuccessWrap) loyaltyRedeemSuccessWrap.hidden = true;
+    if (loyaltyRedeemError) {
+      loyaltyRedeemError.hidden = true;
+      loyaltyRedeemError.textContent = '';
+    }
+    if (loyaltyRedeemTitle) loyaltyRedeemTitle.textContent = `Canjear "${reward.title}"`;
+    if (loyaltyRedeemRewardDesc) loyaltyRedeemRewardDesc.textContent = reward.description || '';
+    if (loyaltyRedeemCost) loyaltyRedeemCost.textContent = `${cost.toLocaleString('es-AR')} pts`;
+    if (loyaltyRedeemRemaining) loyaltyRedeemRemaining.textContent = `${Math.max(0, pts - cost).toLocaleString('es-AR')} pts`;
+    if (typeof loyaltyRedeemDialog.showModal === 'function') {
+      loyaltyRedeemDialog.showModal();
+    } else {
+      loyaltyRedeemDialog.setAttribute('open', '');
+    }
+  }
+
+  function closeRedeemDialog() {
+    if (!loyaltyRedeemDialog) return;
+    if (typeof loyaltyRedeemDialog.close === 'function' && loyaltyRedeemDialog.open) {
+      loyaltyRedeemDialog.close();
+    } else {
+      loyaltyRedeemDialog.removeAttribute('open');
+    }
+  }
+
+  if (loyaltyRewardsGrid) {
+    loyaltyRewardsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-redeem-reward]');
+      if (!btn || btn.disabled) return;
+      if (!activeLoyaltyProfile) {
+        openLoyaltyRegisterDialog();
+        return;
+      }
+      const rewardId = btn.getAttribute('data-redeem-reward');
+      const reward = (window.MeryStore.getLoyaltyRewards() || []).find((r) => r.id === rewardId);
+      if (reward) openRedeemDialog(reward);
+    });
+  }
+
+  if (btnCloseLoyaltyRedeem) btnCloseLoyaltyRedeem.addEventListener('click', closeRedeemDialog);
+  if (btnCancelRedeemConfirm) btnCancelRedeemConfirm.addEventListener('click', closeRedeemDialog);
+  if (btnDoneRedeemSuccess) btnDoneRedeemSuccess.addEventListener('click', closeRedeemDialog);
+
+  if (btnConfirmRedeemReward) {
+    btnConfirmRedeemReward.addEventListener('click', async () => {
+      if (!window.MeryStore || !activeLoyaltyProfile || !pendingRedeemReward) return;
+      btnConfirmRedeemReward.disabled = true;
+      btnConfirmRedeemReward.textContent = 'Generando canje...';
+      if (loyaltyRedeemError) {
+        loyaltyRedeemError.hidden = true;
+        loyaltyRedeemError.textContent = '';
+      }
+      try {
+        const res = await window.MeryStore.requestLoyaltyRedemption(
+          activeLoyaltyProfile.customer_code,
+          pendingRedeemReward.id
+        );
+        if (!res || !res.ok) {
+          if (loyaltyRedeemError) {
+            loyaltyRedeemError.textContent = (res && res.error) || 'No se pudo completar el canje.';
+            loyaltyRedeemError.hidden = false;
+          }
+          return;
+        }
+        if (loyaltyRedeemConfirmWrap) loyaltyRedeemConfirmWrap.hidden = true;
+        if (loyaltyRedeemSuccessWrap) loyaltyRedeemSuccessWrap.hidden = false;
+        if (loyaltyRedeemVoucherTitle) loyaltyRedeemVoucherTitle.textContent = res.reward_title || 'Premio canjeado';
+        if (loyaltyRedeemVoucherCode) loyaltyRedeemVoucherCode.textContent = res.voucher_code;
+        await refreshActiveLoyaltyCustomer(activeLoyaltyProfile.customer_code);
+      } catch (err) {
+        if (loyaltyRedeemError) {
+          loyaltyRedeemError.textContent = err.message || 'Error al canjear el premio.';
+          loyaltyRedeemError.hidden = false;
+        }
+      } finally {
+        btnConfirmRedeemReward.disabled = false;
+        btnConfirmRedeemReward.textContent = 'Confirmar canje';
+      }
+    });
+  }
+
+  if (window.MeryStore) {
+    window.MeryStore.fetchLoyaltyRewards().then(() => {
+      renderLoyaltyMemberSection();
+    }).catch(() => {});
+    refreshActiveLoyaltyCustomer();
+    if (typeof window.MeryStore.subscribeToLoyaltyChanges === 'function') {
+      window.MeryStore.subscribeToLoyaltyChanges(() => {
+        if (window.MeryStore.getActiveLoyaltyCode()) {
+          refreshActiveLoyaltyCustomer();
+        } else {
+          renderLoyaltyRewards();
+        }
+      });
+    }
+  }
+
   // Deep-link route initialization & browser back/forward support
   if (initialRoute.hasSlug) {
     updateDOMView(initialRoute.view);
     scrollToActiveSection(initialRoute.view);
     if (initialRoute.openRoulette) {
       openRouletteModal({ skipHistory: true });
+    }
+    if (initialRoute.openRegister) {
+      openLoyaltyRegisterDialog();
     }
   }
 

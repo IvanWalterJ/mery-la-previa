@@ -20,6 +20,10 @@
     { "source": "/reserva", "destination": "/" },
     { "source": "/reservation", "destination": "/" },
     { "source": "/nosotros", "destination": "/" },
-    { "source": "/about", "destination": "/" }
+    { "source": "/about", "destination": "/" },
+    { "source": "/club", "destination": "/" },
+    { "source": "/puntos", "destination": "/" },
+    { "source": "/canje", "destination": "/" },
+    { "source": "/registrate", "destination": "/" }
   ]
 }

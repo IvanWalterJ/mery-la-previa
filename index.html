@@ -18,7 +18,7 @@
         var p = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '').toLowerCase();
         var h = (window.location.hash || '').replace(/^#\/?|\/+$/g, '').toLowerCase();
         var s = (params.get('seccion') || '').trim().toLowerCase();
-        var known = { inicio: 1, home: 1, tragos: 1, bebidas: 1, drinks: 1, carta: 1, menu: 1, nosotros: 1, about: 1, reservas: 1, reserva: 1, reservation: 1, ruleta: 1, promos: 1, roulette: 1 };
+        var known = { inicio: 1, home: 1, tragos: 1, bebidas: 1, drinks: 1, carta: 1, menu: 1, nosotros: 1, about: 1, reservas: 1, reserva: 1, reservation: 1, ruleta: 1, promos: 1, roulette: 1, club: 1, puntos: 1, canje: 1, registrate: 1 };
         if ((p && p !== 'index.html' && known[p]) || known[h] || known[s]) {
           document.documentElement.classList.add('skip-intro');
         }
@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700,900&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;0,6..96,900;1,6..96,500;1,6..96,700;1,6..96,900&family=Forum&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=32" />
+  <link rel="stylesheet" href="styles.css?v=33" />
   <style>
     /* Skip neon intro immediately on deep-link slugs (e.g. QR to /carta, /tragos, /ruleta) */
     html.skip-intro #neonIntroCurtain {
@@ -247,6 +247,7 @@
           <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
         </svg>
       </button>
+      <button type="button" class="q-overlay-link" data-overlay-goto="loyalty">Canje de Puntos</button>
       <button type="button" class="q-overlay-link" data-overlay-goto="reservation">Reserva acá</button>
       <button type="button" class="q-overlay-link" data-overlay-goto="about">Nosotros</button>
       <a class="q-overlay-link" href="https://www.instagram.com/meryjane.laprevia/" target="_blank" rel="noopener" style="text-decoration: none;">Instagram ↗</a>
@@ -296,7 +297,8 @@
         </button>
         <button type="button" class="q-nav-link" data-goto="drinks">Tragos &amp; Bebidas</button>
         <button type="button" class="q-nav-link" data-goto="menu">La Carta</button>
-        <button type="button" class="q-nav-link" data-goto="about">Nosotros</button>
+        <button type="button" class="q-nav-link" data-goto="loyalty">Canje de Puntos</button>
+        <button type="button" id="btnNavRegister" class="q-nav-link q-nav-club">REGISTRATE</button>
         <button type="button" class="q-nav-link q-nav-book" data-goto="reservation">RESERVA ACÁ</button>
         <button type="button" id="btnOpenOverlay" class="q-Menu-icon-btn" title="Abrir Menú" aria-label="Abrir o cerrar menú" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -388,7 +390,16 @@
           </div>
         </button>
 
-        <!-- CARD 4: RESERVAS -->
+        <!-- CARD 4: CANJE DE PUNTOS (CLUB MERY) -->
+        <button type="button" class="q-bento-card" data-goto="loyalty">
+          <img src="assets/img/wine-mery.webp" data-section-img="loyalty" alt="Canje de Puntos — Club Mery" />
+          <div class="q-card-corner-tab">
+            <span class="q-corner-label">Canje de Puntos</span>
+            <span class="q-corner-circle">★</span>
+          </div>
+        </button>
+
+        <!-- CARD 5: RESERVAS -->
         <button type="button" class="q-bento-card" data-goto="reservation">
           <img src="assets/img/neon-wall-mery.webp" data-section-img="reservation" alt="Reservas" />
           <div class="q-card-corner-tab">
@@ -455,6 +466,129 @@
 
           <footer class="q-panel-footer">
             <span>Mery Jane • La Previa</span>
+            <span>Calle 101 Nº 85 • Guernica</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- VIEW 01c: /CLUB — CLUB MERY & CANJE DE PUNTOS -->
+      <section id="view-loyalty" class="q-view" aria-label="Club Mery y Canje de Puntos">
+        <div class="q-panel-bordered">
+          <div class="q-panel-back-row">
+            <button type="button" class="q-back-btn" data-goto="home" aria-label="Volver al inicio">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              <span>Volver</span>
+            </button>
+          </div>
+
+          <div class="q-diamond-heading">
+            <span class="diamond"></span>
+            <span class="line"></span>
+            <h2>CLUB MERY • CANJE DE PUNTOS</h2>
+            <span class="line"></span>
+            <span class="diamond"></span>
+          </div>
+
+          <p class="q-res-intro">
+            Sumá puntos cada vez que venís a La Previa. Mostrale tu <strong>N° de cliente</strong> a la moza al pedir la cuenta y canjeá tragos, tapeos o barra libre directo desde acá.
+          </p>
+
+          <!-- Guest / Lookup Gate -->
+          <div id="loyaltyGuestGate" class="q-loyalty-gate">
+            <div class="q-loyalty-cta-card">
+              <div class="q-loyalty-cta-copy">
+                <span class="q-loyalty-kicker">SIN CONTRASEÑAS • EN 10 SEGUNDOS</span>
+                <h3>¿Todavía no tenés tu N° de cliente?</h3>
+                <p>Registrate con tu nombre, mail y teléfono para recibir tu código único al instante.</p>
+              </div>
+              <button type="button" id="btnOpenLoyaltyRegisterFromView" class="q-btn-submit">
+                Registrate y obtené tu N°
+              </button>
+            </div>
+
+            <form id="loyaltyLookupForm" class="q-loyalty-lookup-form" novalidate>
+              <label for="loyaltyLookupInput">¿Ya estás registrado? Consultá tus puntos:</label>
+              <div class="q-loyalty-lookup-row">
+                <input
+                  type="text"
+                  id="loyaltyLookupInput"
+                  name="query"
+                  placeholder="Tu código (ej. ROBERTO56), mail o celular"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  required
+                />
+                <button type="submit" id="btnLoyaltyLookup" class="q-btn-secondary">Ver mis puntos</button>
+              </div>
+              <p id="loyaltyLookupStatus" class="q-loyalty-status-msg" role="status" aria-live="polite" hidden></p>
+            </form>
+          </div>
+
+          <!-- Identified Member Pass -->
+          <div id="loyaltyMemberPass" class="q-loyalty-member-pass" hidden>
+            <div class="q-loyalty-pass-top">
+              <div class="q-loyalty-pass-identity">
+                <span class="q-loyalty-kicker">SOCIO CLUB MERY</span>
+                <h3 id="loyaltyMemberName" class="q-loyalty-member-name">-</h3>
+                <div class="q-loyalty-code-row">
+                  <span class="q-loyalty-code-pill">N° <strong id="loyaltyMemberCode">-</strong></span>
+                  <button type="button" id="btnCopyLoyaltyCode" class="q-loyalty-mini-btn">Copiar código</button>
+                  <button type="button" id="btnSwitchLoyaltyAccount" class="q-loyalty-mini-btn q-loyalty-mini-btn--ghost">Cambiar cuenta</button>
+                </div>
+              </div>
+              <div class="q-loyalty-balance-box">
+                <span class="q-loyalty-balance-num" id="loyaltyMemberPoints">0</span>
+                <span class="q-loyalty-balance-label">puntos disponibles</span>
+              </div>
+            </div>
+
+            <div class="q-loyalty-progress-wrap">
+              <div class="q-loyalty-progress-meta">
+                <span id="loyaltyNextGoalText">Cargando próximo objetivo...</span>
+                <span id="loyaltyNextGoalPct">0%</span>
+              </div>
+              <div class="q-loyalty-progress-track" aria-hidden="true">
+                <div id="loyaltyNextGoalFill" class="q-loyalty-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="q-loyalty-qr-bar">
+              <div class="q-loyalty-qr-thumb">
+                <canvas id="loyaltyMemberQrCanvas" width="110" height="110"></canvas>
+              </div>
+              <div class="q-loyalty-qr-actions">
+                <p>Decile <strong id="loyaltyMemberCodeInline">-</strong> a la moza o mostrale este QR al pedir la cuenta.</p>
+                <div class="q-loyalty-qr-btns">
+                  <a id="btnOpenClubPassPage" href="pase.html" target="_blank" rel="noopener" class="q-btn-secondary">Abrir Pase Club ↗</a>
+                  <button type="button" id="btnRefreshLoyaltyPass" class="q-loyalty-mini-btn">Actualizar saldo</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="loyaltyVouchersBox" class="q-loyalty-vouchers-box" hidden>
+              <h4>Tus canjes</h4>
+              <div id="loyaltyMyVouchersList" class="q-loyalty-vouchers-list"></div>
+            </div>
+          </div>
+
+          <!-- Rewards Catalog -->
+          <div class="q-diamond-heading q-loyalty-subhead">
+            <span class="diamond"></span>
+            <span class="line"></span>
+            <h3>PREMIOS PARA CANJEAR</h3>
+            <span class="line"></span>
+            <span class="diamond"></span>
+          </div>
+
+          <div id="loyaltyRewardsGrid" class="q-loyalty-rewards-grid"></div>
+
+          <footer class="q-panel-footer">
+            <span>Mery Jane • Club La Previa</span>
             <span>Calle 101 Nº 85 • Guernica</span>
           </footer>
         </div>
@@ -992,8 +1126,142 @@
     </div>
   </div>
 
+  <!-- NATIVE DIALOG: LOYALTY CUSTOMER REGISTRATION -->
+  <dialog id="loyaltyRegisterDialog" class="q-native-dialog" closedby="any" aria-labelledby="loyaltyRegisterTitle">
+    <div class="q-native-dialog-card">
+      <button type="button" id="btnCloseLoyaltyRegister" class="q-dish-modal-close" aria-label="Cerrar registro">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+
+      <div id="loyaltyRegisterFormWrap">
+        <span class="q-loyalty-kicker">CLUB MERY LA PREVIA</span>
+        <h1 id="loyaltyRegisterTitle" class="q-native-dialog-title">Registrate y sumá puntos</h1>
+        <p class="q-native-dialog-sub">
+          Completá tus datos una sola vez. Te damos tu <strong>N° de cliente</strong> al instante para sumar puntos en cada visita y canjear premios.
+        </p>
+
+        <form id="loyaltyRegisterForm" class="q-native-dialog-form" novalidate>
+          <div class="q-field">
+            <label for="loyaltyRegName">Nombre y apellido <span aria-hidden="true">*</span></label>
+            <input
+              type="text"
+              id="loyaltyRegName"
+              name="name"
+              placeholder="Ej. Roberto Gómez"
+              autocomplete="name"
+              minlength="2"
+              required
+              autofocus
+              enterkeyhint="next"
+              data-error="loyaltyRegNameError"
+            />
+            <div id="loyaltyRegNameError" class="q-field-error">Error: ingresá tu nombre completo (mínimo 2 letras).</div>
+          </div>
+
+          <div class="q-field">
+            <label for="loyaltyRegEmail">Email <span aria-hidden="true">*</span></label>
+            <span id="loyaltyRegEmailHint" class="q-field-hint">Te avisamos cuando estés cerca de un premio.</span>
+            <input
+              type="email"
+              id="loyaltyRegEmail"
+              name="email"
+              placeholder="tu@email.com"
+              autocomplete="email"
+              spellcheck="false"
+              required
+              enterkeyhint="next"
+              aria-describedby="loyaltyRegEmailHint"
+              data-error="loyaltyRegEmailError"
+            />
+            <div id="loyaltyRegEmailError" class="q-field-error">Error: ingresá un email válido (ej. nombre@correo.com).</div>
+          </div>
+
+          <div class="q-field">
+            <label for="loyaltyRegPhone">Teléfono / WhatsApp <span aria-hidden="true">*</span></label>
+            <input
+              type="tel"
+              id="loyaltyRegPhone"
+              name="phone"
+              placeholder="Ej. 11 5555-4444"
+              inputmode="tel"
+              autocomplete="tel"
+              minlength="8"
+              required
+              enterkeyhint="done"
+              data-error="loyaltyRegPhoneError"
+            />
+            <div id="loyaltyRegPhoneError" class="q-field-error">Error: ingresá un número de teléfono válido.</div>
+          </div>
+
+          <p id="loyaltyRegisterError" class="q-loyalty-form-error" role="alert" hidden></p>
+
+          <button type="submit" id="btnSubmitLoyaltyRegister" class="q-btn-submit">
+            Obtener mi N° de cliente
+          </button>
+        </form>
+      </div>
+
+      <div id="loyaltyRegisterSuccessWrap" class="q-loyalty-dialog-success" hidden>
+        <span class="q-loyalty-kicker" id="loyaltyRegSuccessKicker">★ ¡YA SOS DEL CLUB MERY! ★</span>
+        <h2 class="q-native-dialog-title" id="loyaltyRegSuccessTitle">Tu N° de cliente</h2>
+        <div class="q-loyalty-big-code" id="loyaltyRegSuccessCode">ROBERTO56</div>
+        <p class="q-native-dialog-sub">
+          Mostrale este QR o decile tu código a la moza cuando pidas la cuenta para sumar puntos automáticamente.
+        </p>
+        <div class="q-loyalty-dialog-qr">
+          <canvas id="loyaltyDialogQrCanvas" width="160" height="160"></canvas>
+        </div>
+        <div class="q-loyalty-dialog-actions">
+          <button type="button" id="btnGoToLoyaltyFromDialog" class="q-btn-submit">Ver premios y canjear</button>
+          <a id="btnOpenPassFromDialog" href="pase.html" target="_blank" rel="noopener" class="q-btn-secondary">Abrir Pase Club ↗</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: CONFIRM & ISSUE REWARD REDEMPTION -->
+  <dialog id="loyaltyRedeemDialog" class="q-native-dialog" closedby="any" aria-labelledby="loyaltyRedeemTitle">
+    <div class="q-native-dialog-card">
+      <button type="button" id="btnCloseLoyaltyRedeem" class="q-dish-modal-close" aria-label="Cerrar canje">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+
+      <div id="loyaltyRedeemConfirmWrap">
+        <span class="q-loyalty-kicker">CONFIRMAR CANJE</span>
+        <h1 id="loyaltyRedeemTitle" class="q-native-dialog-title">¿Canjear premio?</h1>
+        <p id="loyaltyRedeemRewardDesc" class="q-native-dialog-sub"></p>
+        <div class="q-loyalty-redeem-summary">
+          <div><span>Costo del premio</span><strong id="loyaltyRedeemCost">0 pts</strong></div>
+          <div><span>Tu saldo luego del canje</span><strong id="loyaltyRedeemRemaining">0 pts</strong></div>
+        </div>
+        <p id="loyaltyRedeemError" class="q-loyalty-form-error" role="alert" hidden></p>
+        <div class="q-loyalty-dialog-actions">
+          <button type="button" id="btnCancelRedeemConfirm" class="q-btn-secondary">Cancelar</button>
+          <button type="button" id="btnConfirmRedeemReward" class="q-btn-submit" autofocus>Confirmar canje</button>
+        </div>
+      </div>
+
+      <div id="loyaltyRedeemSuccessWrap" class="q-loyalty-dialog-success" hidden>
+        <span class="q-loyalty-kicker">★ CANJE GENERADO ★</span>
+        <h2 class="q-native-dialog-title" id="loyaltyRedeemVoucherTitle">Premio listo</h2>
+        <div class="q-loyalty-big-code" id="loyaltyRedeemVoucherCode">CJ-XXXX</div>
+        <p class="q-native-dialog-sub">
+          Mostrale este código a la moza o en barra para retirar tu premio. Queda guardado en tu sección <strong>Tus canjes</strong>.
+        </p>
+        <button type="button" id="btnDoneRedeemSuccess" class="q-btn-submit">Listo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/js/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=26"></script>
-  <script src="app.js?v=34"></script>
+  <script src="supabase-config.js?v=27"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>

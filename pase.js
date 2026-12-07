@@ -5,6 +5,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
+  const targetClubCode = (params.get('club') || '').trim().toUpperCase();
   const targetId = (params.get('id') || params.get('reserva') || '').trim();
 
   // Elements
@@ -156,26 +157,102 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Initial load
-  const initialRes = loadReservation();
-  if (initialRes) {
-    renderReservationData(initialRes);
-  }
+  // Initial load (Club pass mode vs Reservation VIP pass mode)
+  if (targetClubCode && window.MeryStore && typeof window.MeryStore.lookupLoyaltyCustomer === 'function') {
+    const typeLabelEl = document.querySelector('.vip-pass-type-label');
+    const codeLabelEl = document.querySelector('.vip-code-label');
+    const qrInstrEl = document.querySelector('.vip-pass-qr-instruction');
+    const gridLabels = document.querySelectorAll('.vip-grid-label');
 
-  // Asynchronous remote fetch to ensure fresh data from Supabase
-  if (window.MeryStore) {
-    if (targetId && typeof window.MeryStore.fetchReservationById === 'function') {
-      window.MeryStore.fetchReservationById(targetId).then((remoteRes) => {
-        if (remoteRes) {
-          renderReservationData(remoteRes);
-        }
-      }).catch(() => {});
-    } else if (typeof window.MeryStore.fetchReservationsFromSupabase === 'function') {
-      window.MeryStore.fetchReservationsFromSupabase().then((list) => {
-        if (Array.isArray(list) && list.length > 0 && !activeReservation) {
-          renderReservationData(loadReservation());
-        }
-      }).catch(() => {});
+    if (typeLabelEl) typeLabelEl.textContent = 'TARJETA CLUB MERY';
+    if (codeLabelEl) codeLabelEl.textContent = 'N° DE CLIENTE';
+    if (qrInstrEl) qrInstrEl.textContent = 'Mostrá este QR o decile tu código a la moza al pedir la cuenta para sumar puntos.';
+    if (gridLabels[0]) gridLabels[0].textContent = 'Socio del Club';
+    if (gridLabels[1]) gridLabels[1].textContent = 'Estado';
+    if (gridLabels[2]) gridLabels[2].textContent = 'Puntos disponibles';
+    if (gridLabels[3]) gridLabels[3].textContent = 'Total histórico';
+
+    const renderClubPass = (customer) => {
+      if (!customer) return;
+      const pts = Number(customer.points_balance || 0);
+      const lifetime = Number(customer.lifetime_points || 0);
+      activeReservation = {
+        id: customer.customer_code,
+        customer_name: customer.name || 'Socio Club Mery',
+        res_type: 'Club Mery La Previa',
+        guests: 1,
+        res_day: `${pts.toLocaleString('es-AR')} pts`,
+        res_time: `${lifetime.toLocaleString('es-AR')} acumulados`,
+        deposit_mode: 'sin_sena',
+        deposit_status: 'confirmada',
+        isClubPass: true
+      };
+      if (passCode) passCode.textContent = customer.customer_code;
+      if (passName) passName.textContent = customer.name || 'Socio Club Mery';
+      if (passType) passType.textContent = 'Socio Activo';
+      if (passGuests) passGuests.textContent = `${pts.toLocaleString('es-AR')} pts`;
+      if (passDateTime) passDateTime.textContent = `${lifetime.toLocaleString('es-AR')} pts`;
+      if (passStatusBadge) {
+        passStatusBadge.className = 'pass-badge pass-badge-confirmed';
+        passStatusBadge.textContent = `${pts.toLocaleString('es-AR')} PUNTOS DISPONIBLES ★`;
+      }
+      if (passDepositSection) {
+        passDepositSection.hidden = true;
+        passDepositSection.style.display = 'none';
+      }
+      if (passBirthdayRow) {
+        passBirthdayRow.hidden = true;
+        passBirthdayRow.style.display = 'none';
+      }
+      const origin = window.location.origin || 'http://localhost:3000';
+      const clubAdminUrl = `${origin}/admin?club=${encodeURIComponent(customer.customer_code)}`;
+      if (typeof window.MeryStore.renderQrCode === 'function') {
+        window.MeryStore.renderQrCode('passQrCanvas', clubAdminUrl, {
+          size: 220,
+          colorDark: '#0d0e0d',
+          colorLight: '#ffffff',
+          margin: 1
+        });
+      }
+    };
+
+    window.MeryStore.lookupLoyaltyCustomer(targetClubCode).then((res) => {
+      if (res && res.found && res.customer) {
+        renderClubPass(res.customer);
+      } else {
+        if (passCode) passCode.textContent = targetClubCode;
+        if (passStatusBadge) passStatusBadge.textContent = 'Socio no encontrado';
+      }
+    }).catch(() => {});
+
+    if (typeof window.MeryStore.subscribeToLoyaltyChanges === 'function') {
+      window.MeryStore.subscribeToLoyaltyChanges(() => {
+        window.MeryStore.lookupLoyaltyCustomer(targetClubCode).then((res) => {
+          if (res && res.found && res.customer) renderClubPass(res.customer);
+        }).catch(() => {});
+      });
+    }
+  } else {
+    const initialRes = loadReservation();
+    if (initialRes) {
+      renderReservationData(initialRes);
+    }
+
+    // Asynchronous remote fetch to ensure fresh data from Supabase
+    if (window.MeryStore) {
+      if (targetId && typeof window.MeryStore.fetchReservationById === 'function') {
+        window.MeryStore.fetchReservationById(targetId).then((remoteRes) => {
+          if (remoteRes) {
+            renderReservationData(remoteRes);
+          }
+        }).catch(() => {});
+      } else if (typeof window.MeryStore.fetchReservationsFromSupabase === 'function') {
+        window.MeryStore.fetchReservationsFromSupabase().then((list) => {
+          if (Array.isArray(list) && list.length > 0 && !activeReservation) {
+            renderReservationData(loadReservation());
+          }
+        }).catch(() => {});
+      }
     }
   }
 
@@ -477,7 +554,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         ctx.font = 'bold 12px sans-serif';
         ctx.fillStyle = '#d4af37';
-        ctx.fillText('ACCESO NOCTURNO EXCLUSIVO • CABINA 13:11 • LONGCHAMPS', 350, qrY + qrSize + 76);
+        ctx.fillText('ACCESO NOCTURNO EXCLUSIVO • MERY LA PREVIA • GUERNICA', 350, qrY + qrSize + 76);
       }
 
       ctx.restore();
