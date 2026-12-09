@@ -890,10 +890,12 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  chars CONSTANT TEXT := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   v_first TEXT;
   v_candidate TEXT;
-  v_num TEXT;
+  v_suffix TEXT;
   v_attempt INTEGER := 0;
+  i INTEGER;
 BEGIN
   v_first := upper(regexp_replace(
     translate(
@@ -908,23 +910,22 @@ BEGIN
   IF length(v_first) < 2 THEN
     v_first := 'MERY';
   END IF;
-  v_first := substr(v_first, 1, 8);
+  v_first := substr(v_first, 1, 5);
 
   LOOP
     v_attempt := v_attempt + 1;
-    IF v_attempt <= 15 THEN
-      v_num := lpad((10 + floor(random() * 90)::int)::text, 2, '0');
-    ELSE
-      v_num := lpad((100 + floor(random() * 900)::int)::text, 3, '0');
-    END IF;
-    v_candidate := v_first || v_num;
+    v_suffix := '';
+    FOR i IN 1..4 LOOP
+      v_suffix := v_suffix || substr(chars, floor(random() * length(chars))::int + 1, 1);
+    END LOOP;
+    v_candidate := v_first || '-' || v_suffix;
     IF NOT EXISTS (SELECT 1 FROM public.loyalty_customers WHERE customer_code = v_candidate) THEN
       RETURN v_candidate;
     END IF;
-    EXIT WHEN v_attempt >= 35;
+    EXIT WHEN v_attempt >= 40;
   END LOOP;
 
-  RETURN 'MERY' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5));
+  RETURN v_first || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5));
 END;
 $$;
 

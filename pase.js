@@ -396,8 +396,8 @@ document.addEventListener('DOMContentLoaded', () => {
         c.closePath();
       }
 
-      // Outer page background fill
-      ctx.fillStyle = '#0a0b0a';
+      // Outer page background fill (Noir & Ruby)
+      ctx.fillStyle = '#080708';
       ctx.fillRect(0, 0, 700, 960);
 
       // Save before card clip
@@ -413,56 +413,70 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Card gradient background
       const grad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-      grad.addColorStop(0, '#171917');
-      grad.addColorStop(0.5, '#121412');
-      grad.addColorStop(1, '#0c0e0c');
+      grad.addColorStop(0, '#160d11');
+      grad.addColorStop(0.5, '#110a0d');
+      grad.addColorStop(1, '#0b0709');
       ctx.fillStyle = grad;
       ctx.fillRect(cardX, cardY, cardW, cardH);
 
-      // Top Monogram icon & Header
-      ctx.fillStyle = 'rgba(212, 175, 55, 0.12)';
-      drawRoundedRect(ctx, 55, 50, 48, 48, 12);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.4)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      // Top Brand Logo & Header
+      const logoImgEl = document.querySelector('.vip-pass-logo-img');
+      let titleX = 118;
+      if (logoImgEl && logoImgEl.complete && logoImgEl.naturalWidth > 0) {
+        const targetH = 42;
+        const targetW = Math.round((logoImgEl.naturalWidth / logoImgEl.naturalHeight) * targetH);
+        ctx.drawImage(logoImgEl, 55, 53, targetW, targetH);
+        titleX = 55 + targetW + 14;
+      } else {
+        ctx.fillStyle = 'rgba(224, 36, 52, 0.14)';
+        drawRoundedRect(ctx, 55, 50, 48, 48, 12);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(224, 36, 52, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
-      ctx.fillStyle = '#d4af37';
-      ctx.font = 'bold 26px serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('M', 79, 84);
+        ctx.fillStyle = '#e02434';
+        ctx.font = 'bold 26px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('M', 79, 84);
+      }
 
       ctx.textAlign = 'left';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.fillStyle = '#d4af37';
-      ctx.fillText('WINE BAR & NIGHTCLUB', 118, 68);
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#e02434';
+      ctx.fillText('WINE BAR & NIGHTCLUB', titleX, 68);
 
-      ctx.font = '400 24px serif';
-      ctx.fillStyle = '#f7f4ed';
-      ctx.fillText('Mery La Previa', 118, 94);
+      ctx.font = '400 23px serif';
+      ctx.fillStyle = '#fbf7ee';
+      ctx.fillText('Mery La Previa', titleX, 94);
 
       // Status Pill on top right
       let badgeText = 'RESERVA SIMPLE';
-      let badgeColor = '#a6a49c';
+      let badgeColor = '#b8a8ac';
       let badgeBg = 'rgba(255, 255, 255, 0.08)';
+      let badgeBorder = 'rgba(255, 255, 255, 0.16)';
 
       if (activeReservation.isClubPass) {
         badgeText = `${String(activeReservation.res_day || '0 pts').toUpperCase()} ★`;
-        badgeColor = '#2ecc71';
-        badgeBg = 'rgba(46, 204, 113, 0.16)';
+        badgeColor = '#fff2f3';
+        badgeBg = 'rgba(224, 36, 52, 0.18)';
+        badgeBorder = 'rgba(224, 36, 52, 0.5)';
       } else if (activeReservation.deposit_mode === 'con_sena') {
         if (activeReservation.deposit_status === 'confirmada') {
           badgeText = 'LUGAR ASEGURADO ✓';
-          badgeColor = '#2ecc71';
-          badgeBg = 'rgba(46, 204, 113, 0.16)';
+          badgeColor = '#fff2f3';
+          badgeBg = 'rgba(224, 36, 52, 0.18)';
+          badgeBorder = 'rgba(224, 36, 52, 0.5)';
         } else if (activeReservation.deposit_status === 'comprobante_subido') {
           badgeText = 'COMPROBANTE EN REVISIÓN';
-          badgeColor = '#3498db';
-          badgeBg = 'rgba(52, 152, 219, 0.16)';
+          badgeColor = '#ffb3ba';
+          badgeBg = 'rgba(255, 107, 120, 0.14)';
+          badgeBorder = 'rgba(255, 107, 120, 0.4)';
         } else {
           badgeText = 'SEÑA PENDIENTE';
-          badgeColor = '#d4af37';
-          badgeBg = 'rgba(212, 175, 55, 0.16)';
+          badgeColor = '#ff99a4';
+          badgeBg = 'rgba(224, 36, 52, 0.14)';
+          badgeBorder = 'rgba(224, 36, 52, 0.4)';
         }
       }
 
@@ -472,27 +486,30 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.fillStyle = badgeBg;
       drawRoundedRect(ctx, badgeX, 62, badgeWidth, 26, 13);
       ctx.fill();
+      ctx.strokeStyle = badgeBorder;
+      ctx.lineWidth = 1;
+      ctx.stroke();
       ctx.fillStyle = badgeColor;
       ctx.fillText(badgeText, badgeX + 12, 79);
 
       // Code strip
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
       ctx.fillRect(cardX, 120, cardW, 64);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.strokeStyle = 'rgba(224, 36, 52, 0.18)';
       ctx.strokeRect(cardX, 120, cardW, 64);
 
-      ctx.fillStyle = '#d4af37';
+      ctx.fillStyle = '#e02434';
       ctx.font = 'bold 13px sans-serif';
       ctx.fillText(activeReservation.isClubPass ? '◆  TARJETA CLUB MERY' : '◆  PASE DE ACCESO VIP', 55, 157);
 
       ctx.textAlign = 'right';
       ctx.font = '10px sans-serif';
-      ctx.fillStyle = '#a6a49c';
-      ctx.fillText(activeReservation.isClubPass ? 'N° DE CLIENTE' : 'CÓDIGO DE RESERVA', 490, 157);
+      ctx.fillStyle = '#b8a8ac';
+      ctx.fillText(activeReservation.isClubPass ? 'N° DE CLIENTE' : 'CÓDIGO DE RESERVA', 450, 157);
 
-      ctx.font = 'bold 24px monospace';
-      ctx.fillStyle = '#d4af37';
-      ctx.fillText(activeReservation.id, 645, 160);
+      ctx.font = 'bold 22px monospace';
+      ctx.fillStyle = '#ff4455';
+      ctx.fillText(activeReservation.id, 645, 159);
       ctx.textAlign = 'left';
 
       // Reservation / Club details
@@ -500,49 +517,49 @@ document.addEventListener('DOMContentLoaded', () => {
       const col2 = 360;
 
       ctx.font = '11px sans-serif';
-      ctx.fillStyle = '#a6a49c';
+      ctx.fillStyle = '#b8a8ac';
       ctx.fillText(activeReservation.isClubPass ? 'SOCIO DEL CLUB' : 'TITULAR DE LA RESERVA', col1, 222);
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillStyle = '#f7f4ed';
+      ctx.fillStyle = '#fbf7ee';
       ctx.fillText(activeReservation.customer_name || 'Invitado VIP', col1, 246);
 
       ctx.font = '11px sans-serif';
-      ctx.fillStyle = '#a6a49c';
+      ctx.fillStyle = '#b8a8ac';
       ctx.fillText(activeReservation.isClubPass ? 'ESTADO' : 'SECTOR / EXPERIENCIA', col2, 222);
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillStyle = '#f7f4ed';
+      ctx.fillStyle = '#fbf7ee';
       ctx.fillText(activeReservation.isClubPass ? 'Socio Activo' : (activeReservation.res_type || 'Mesa Cena + Previa'), col2, 246);
 
       ctx.font = '11px sans-serif';
-      ctx.fillStyle = '#a6a49c';
+      ctx.fillStyle = '#b8a8ac';
       ctx.fillText(activeReservation.isClubPass ? 'PUNTOS DISPONIBLES' : 'MESA PARA', col1, 292);
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillStyle = '#f7f4ed';
+      ctx.fillStyle = '#fbf7ee';
       ctx.fillText(activeReservation.isClubPass ? (activeReservation.res_day || '0 pts') : `${activeReservation.guests} personas`, col1, 316);
 
       ctx.font = '11px sans-serif';
-      ctx.fillStyle = '#a6a49c';
+      ctx.fillStyle = '#b8a8ac';
       ctx.fillText(activeReservation.isClubPass ? 'TOTAL HISTÓRICO' : 'FECHA Y HORARIO', col2, 292);
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillStyle = '#f7f4ed';
+      ctx.fillStyle = '#fbf7ee';
       ctx.fillText(activeReservation.isClubPass ? (activeReservation.res_time || '0 acumulados') : `${activeReservation.res_day} • ${activeReservation.res_time}`, col2, 316);
 
       let nextY = 360;
       if (activeReservation.is_birthday && (activeReservation.birthday_dni || activeReservation.birthday_date)) {
-        ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+        ctx.fillStyle = 'rgba(224, 36, 52, 0.08)';
         drawRoundedRect(ctx, col1, 345, cardW - 62, 42, 8);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+        ctx.strokeStyle = 'rgba(224, 36, 52, 0.32)';
         ctx.stroke();
 
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillStyle = '#d4af37';
+        ctx.fillStyle = '#ff4455';
         ctx.fillText(`🎂 Cumpleaños VIP — DNI: ${activeReservation.birthday_dni || '-'} (Brindis y beneficios habilitados)`, col1 + 14, 371);
         nextY = 415;
       }
 
       // Divider line
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+      ctx.strokeStyle = 'rgba(224, 36, 52, 0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(55, nextY);
@@ -563,18 +580,30 @@ document.addEventListener('DOMContentLoaded', () => {
         // Access instructions
         ctx.textAlign = 'center';
         ctx.font = '14px sans-serif';
-        ctx.fillStyle = '#f7f4ed';
-        ctx.fillText('Presentá este código QR en la recepción al llegar para ingresar sin fila', 350, qrY + qrSize + 48);
+        ctx.fillStyle = '#fbf7ee';
+        ctx.fillText(
+          activeReservation.isClubPass
+            ? 'Mostrá este QR o decile tu código a la moza al pedir la cuenta'
+            : 'Presentá este código QR en la recepción al llegar para ingresar sin fila',
+          350,
+          qrY + qrSize + 48
+        );
 
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillStyle = '#d4af37';
-        ctx.fillText('ACCESO NOCTURNO EXCLUSIVO • MERY LA PREVIA • GUERNICA', 350, qrY + qrSize + 76);
+        ctx.fillStyle = '#ff4455';
+        ctx.fillText(
+          activeReservation.isClubPass
+            ? 'CLUB MERY • LA PREVIA • GUERNICA'
+            : 'ACCESO NOCTURNO EXCLUSIVO • MERY LA PREVIA • GUERNICA',
+          350,
+          qrY + qrSize + 76
+        );
       }
 
       ctx.restore();
 
-      // Draw subtle rounded gold border on outer edge
-      ctx.strokeStyle = '#d4af37';
+      // Draw subtle rounded ruby border on outer edge
+      ctx.strokeStyle = 'rgba(224, 36, 52, 0.55)';
       ctx.lineWidth = 1.8;
       drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
       ctx.stroke();

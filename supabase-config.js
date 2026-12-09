@@ -3083,13 +3083,23 @@ const DEFAULT_MENU_SECTIONS = [
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^A-Za-z]/g, '')
       .toUpperCase()
-      .slice(0, 8) || 'MERY';
-    for (let i = 0; i < 30; i++) {
-      const num = i < 15 ? String(10 + Math.floor(Math.random() * 90)) : String(100 + Math.floor(Math.random() * 900));
-      const candidate = asciiFirst + num;
+      .slice(0, 5) || 'MERY';
+    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const randomChar = () => {
+      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+        const buf = new Uint32Array(1);
+        crypto.getRandomValues(buf);
+        return alphabet[buf[0] % alphabet.length];
+      }
+      return alphabet[Math.floor(Math.random() * alphabet.length)];
+    };
+    for (let i = 0; i < 40; i++) {
+      let suffix = '';
+      for (let j = 0; j < 4; j++) suffix += randomChar();
+      const candidate = `${asciiFirst}-${suffix}`;
       if (!existingCustomers.some((c) => c.customer_code === candidate)) return candidate;
     }
-    return 'MERY' + Math.random().toString(36).slice(2, 7).toUpperCase();
+    return `${asciiFirst}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   }
 
   async function registerLoyaltyCustomer({ name, email, phone }) {

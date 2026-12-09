@@ -2625,7 +2625,7 @@ document.addEventListener('DOMContentLoaded', () => {
               type="search"
               id="adminLoyaltySearchInput"
               class="admin-input"
-              placeholder="Buscar por código (ej. ROBERTO56), nombre, teléfono o mail..."
+              placeholder="Buscar por código (ej. ROBER-7K4M), nombre, teléfono o mail..."
               value="${escapeHtml(loyaltySearchQuery)}"
             />
           </div>
@@ -2757,7 +2757,7 @@ Headers:
   Content-Type: application/json
 Body:
 {
-  "p_query": "ROBERTO56"
+  "p_query": "ROBER-7K4M"
 }
 
 ---
@@ -2769,7 +2769,7 @@ Headers:
   Content-Type: application/json
 Body:
 {
-  "p_customer_code": "ROBERTO56",
+  "p_customer_code": "ROBER-7K4M",
   "p_points": 5000,
   "p_amount_ars": 50000,
   "p_source": "pos_nico",
