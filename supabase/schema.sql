@@ -841,34 +841,44 @@ ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.loyalty_rewards (id, title, description, points_cost, image_url, stock, active, sort_order) VALUES
   (
-    'trago-autor-club',
-    'Trago de Autor de Cortesía',
-    'Canjeá 1 cocktail de autor de la barra 11:11 sin cargo en tu próxima visita.',
-    3000,
-    'assets/img/cocktails-neon.webp',
+    'descuento-50-club',
+    '50% de descuento',
+    'Canjeá 50% OFF en tu consumo de la noche en La Previa.',
+    10000,
+    'assets/img/neon-wall-mery.webp',
     NULL,
     true,
     1
   ),
   (
-    'tapeo-previa-club',
-    'Tapeo de la Previa para Compartir',
-    'Un plato de tapeo seleccionado de la carta para compartir en tu mesa.',
-    6000,
-    'assets/img/steak-flash.webp',
+    'trago-gratis-club',
+    'Trago gratis',
+    '1 cocktail de autor o trago clásico de la barra 11:11 sin cargo.',
+    20000,
+    'assets/img/cocktails-neon.webp',
     NULL,
     true,
     2
   ),
   (
-    'barra-libre-1h',
-    '1 Hora de Barra Libre',
-    'Canje exclusivo del Club: 1 hora de barra libre seleccionada para disfrutar en La Previa.',
-    10000,
-    'assets/img/wine-mery.webp',
+    'hamburguesa-gratis-club',
+    'Hamburguesa gratis',
+    '1 hamburguesa de la carta a elección sin cargo para disfrutar en tu mesa.',
+    30000,
+    'assets/img/steak-flash.webp',
     NULL,
     true,
     3
+  ),
+  (
+    'combo-gratis-club',
+    'Combo gratis',
+    'Combo completo de hamburguesa + papas + trago de cortesía del Club.',
+    50000,
+    'assets/img/wine-mery.webp',
+    NULL,
+    true,
+    4
   )
 ON CONFLICT (id) DO NOTHING;
 

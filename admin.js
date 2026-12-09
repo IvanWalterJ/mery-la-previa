@@ -2438,7 +2438,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rewardEditId) rewardEditId.value = reward.id || '';
       if (rewardTitleInput) rewardTitleInput.value = reward.title || '';
       if (rewardDescInput) rewardDescInput.value = reward.description || '';
-      if (rewardPointsInput) rewardPointsInput.value = reward.points_cost || 3000;
+      if (rewardPointsInput) rewardPointsInput.value = reward.points_cost || 10000;
       if (rewardStockInput) rewardStockInput.value = (reward.stock === null || typeof reward.stock === 'undefined') ? '' : reward.stock;
       if (rewardOrderInput) rewardOrderInput.value = reward.sort_order || 1;
       if (rewardImageUrlInput) rewardImageUrlInput.value = reward.image_url || 'assets/img/cocktails-neon.webp';
@@ -2449,7 +2449,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rewardEditId) rewardEditId.value = '';
       if (rewardTitleInput) rewardTitleInput.value = '';
       if (rewardDescInput) rewardDescInput.value = '';
-      if (rewardPointsInput) rewardPointsInput.value = 3000;
+      if (rewardPointsInput) rewardPointsInput.value = 10000;
       if (rewardStockInput) rewardStockInput.value = '';
       if (rewardOrderInput) rewardOrderInput.value = (cachedLoyaltyRewards.length || 0) + 1;
       if (rewardImageUrlInput) rewardImageUrlInput.value = 'assets/img/cocktails-neon.webp';
@@ -2494,7 +2494,7 @@ document.addEventListener('DOMContentLoaded', () => {
         id: editId || slugify(title) + '-' + Date.now().toString(36).slice(-4),
         title,
         description: (rewardDescInput?.value || '').trim(),
-        points_cost: parseInt(rewardPointsInput?.value || '3000', 10),
+        points_cost: parseInt(rewardPointsInput?.value || '10000', 10),
         stock: rewardStockInput?.value === '' ? null : parseInt(rewardStockInput.value, 10),
         sort_order: parseInt(rewardOrderInput?.value || '1', 10),
         image_url: (rewardImageUrlInput?.value || 'assets/img/cocktails-neon.webp').trim(),
@@ -2747,9 +2747,22 @@ document.addEventListener('DOMContentLoaded', () => {
         <details class="admin-loyalty-tech-box">
           <summary style="cursor: pointer; font-weight: 600; color: var(--q-gold);">🔌 Guía técnica de integración para el sistema de Nico (Mary Jane)</summary>
           <p style="margin-top: 8px; font-size: 0.82rem; color: var(--q-cream-muted);">
-            Cuando el sistema de Mary Jane cierre una mesa con N° de cliente, solo necesita llamar a la RPC de Supabase <code>award_loyalty_points</code> usando la <code>service_role</code> key (nunca desde el navegador público):
+            1. <strong>Consultar socio y canjes pendientes</strong> (con N° de cliente, email o teléfono) usando la <code>anon</code> o <code>service_role</code> key:<br />
+            2. <strong>Sumar puntos al cerrar la mesa</strong> llamando a <code>award_loyalty_points</code> desde el backend/POS de Nico usando la <code>service_role</code> key (nunca desde el navegador público):
           </p>
-          <pre>POST https://auuwueojsqpyukfzmgcj.supabase.co/rest/v1/rpc/award_loyalty_points
+          <pre>POST https://auuwueojsqpyukfzmgcj.supabase.co/rest/v1/rpc/lookup_loyalty_customer
+Headers:
+  apikey: &lt;SUPABASE_ANON_OR_SERVICE_KEY&gt;
+  Authorization: Bearer &lt;SUPABASE_ANON_OR_SERVICE_KEY&gt;
+  Content-Type: application/json
+Body:
+{
+  "p_query": "ROBERTO56"
+}
+
+---
+
+POST https://auuwueojsqpyukfzmgcj.supabase.co/rest/v1/rpc/award_loyalty_points
 Headers:
   apikey: &lt;SUPABASE_SERVICE_ROLE_KEY&gt;
   Authorization: Bearer &lt;SUPABASE_SERVICE_ROLE_KEY&gt;

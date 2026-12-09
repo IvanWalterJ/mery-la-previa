@@ -1,0 +1,24 @@
+# Scratch, local audio notes, raw uploads, and workspace metadata
+*.ogg
+*.log
+scratch/
+skills/
+odd/
+.atl/
+.codegraph/
+.pi/
+.system_generated/
+877218469*.jpg
+Logo neón*.png
+Ruleta de lujo*.png
+El capítulo 1*.mp4
+assets/video/variaciones-flow/v5-completa-extendida.mp4
+assets/video/variaciones-flow/v5-completa-texto-adelante.mp4
+assets/video/variaciones-flow/v5-parte1-intro-3d.mp4
+assets/video/variaciones-flow/v5-portada-barra-empieza-aca.mp4
+assets/video/variaciones-flow/v6-portada-barra-clean-orbit.mp4
+assets/video/ice-cube-1111.mp4
+assets/video/ice-cube-previa.mp4
+assets/img/ice-cube-previa-1111-916.jpg
+assets/img/ice-cube-previa-1111.jpg
+assets/img/ice-cube-previa-916.jpg

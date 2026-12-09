@@ -52,11 +52,11 @@ const DEFAULT_LOYALTY_SETTINGS = {
 
 const DEFAULT_LOYALTY_REWARDS = [
   {
-    id: 'trago-autor-club',
-    title: 'Trago de Autor de Cortesía',
-    description: 'Canjeá 1 cocktail de autor de la barra 11:11 sin cargo en tu próxima visita.',
-    points_cost: 3000,
-    image_url: 'assets/img/cocktails-neon.webp',
+    id: 'descuento-50-club',
+    title: '50% de descuento',
+    description: 'Canjeá 50% OFF en tu consumo de la noche en La Previa.',
+    points_cost: 10000,
+    image_url: 'assets/img/neon-wall-mery.webp',
     image_position: '50% 50%',
     image_zoom: 1,
     stock: null,
@@ -64,11 +64,11 @@ const DEFAULT_LOYALTY_REWARDS = [
     sort_order: 1
   },
   {
-    id: 'tapeo-previa-club',
-    title: 'Tapeo de la Previa para Compartir',
-    description: 'Un plato de tapeo seleccionado de la carta para compartir en tu mesa.',
-    points_cost: 6000,
-    image_url: 'assets/img/steak-flash.webp',
+    id: 'trago-gratis-club',
+    title: 'Trago gratis',
+    description: '1 cocktail de autor o trago clásico de la barra 11:11 sin cargo.',
+    points_cost: 20000,
+    image_url: 'assets/img/cocktails-neon.webp',
     image_position: '50% 50%',
     image_zoom: 1,
     stock: null,
@@ -76,16 +76,28 @@ const DEFAULT_LOYALTY_REWARDS = [
     sort_order: 2
   },
   {
-    id: 'barra-libre-1h',
-    title: '1 Hora de Barra Libre',
-    description: 'Canje exclusivo del Club: 1 hora de barra libre seleccionada para disfrutar en La Previa.',
-    points_cost: 10000,
-    image_url: 'assets/img/wine-mery.webp',
+    id: 'hamburguesa-gratis-club',
+    title: 'Hamburguesa gratis',
+    description: '1 hamburguesa de la carta a elección sin cargo para disfrutar en tu mesa.',
+    points_cost: 30000,
+    image_url: 'assets/img/steak-flash.webp',
     image_position: '50% 50%',
     image_zoom: 1,
     stock: null,
     active: true,
     sort_order: 3
+  },
+  {
+    id: 'combo-gratis-club',
+    title: 'Combo gratis',
+    description: 'Combo completo de hamburguesa + papas + trago de cortesía del Club.',
+    points_cost: 50000,
+    image_url: 'assets/img/wine-mery.webp',
+    image_position: '50% 50%',
+    image_zoom: 1,
+    stock: null,
+    active: true,
+    sort_order: 4
   }
 ];
 
@@ -2871,6 +2883,19 @@ const DEFAULT_MENU_SECTIONS = [
     return getLoyaltyRewards();
   }
 
+  function isMissingLoyaltySchemaError(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || '');
+    return (
+      code === 'PGRST202' ||
+      code === 'PGRST205' ||
+      code === '42P01' ||
+      code === '42883' ||
+      /function|relation|does not exist|schema cache|could not find the (table|function)/i.test(msg)
+    );
+  }
+
   async function saveLoyaltyReward(reward) {
     const payload = {
       id: String(reward.id || ('premio-' + Date.now())).trim(),
@@ -2895,8 +2920,22 @@ const DEFAULT_MENU_SECTIONS = [
 
     const client = getClient();
     if (client) {
-      const { error } = await client.from('loyalty_rewards').upsert(payload);
-      if (error) throw new Error(error.message || 'No se pudo guardar el premio');
+      try {
+        const { error } = await client.from('loyalty_rewards').upsert(payload);
+        if (error) {
+          if (isMissingLoyaltySchemaError(error)) {
+            console.warn('saveLoyaltyReward local fallback (schema pending):', error.message || error);
+          } else {
+            throw new Error(error.message || 'No se pudo guardar el premio');
+          }
+        }
+      } catch (err) {
+        if (isMissingLoyaltySchemaError(err)) {
+          console.warn('saveLoyaltyReward local fallback (schema pending):', err.message || err);
+        } else {
+          throw err;
+        }
+      }
     }
     return payload;
   }
@@ -2908,8 +2947,22 @@ const DEFAULT_MENU_SECTIONS = [
 
     const client = getClient();
     if (client) {
-      const { error } = await client.from('loyalty_rewards').delete().eq('id', cleanId);
-      if (error) throw new Error(error.message || 'No se pudo eliminar el premio');
+      try {
+        const { error } = await client.from('loyalty_rewards').delete().eq('id', cleanId);
+        if (error) {
+          if (isMissingLoyaltySchemaError(error)) {
+            console.warn('deleteLoyaltyReward local fallback (schema pending):', error.message || error);
+          } else {
+            throw new Error(error.message || 'No se pudo eliminar el premio');
+          }
+        }
+      } catch (err) {
+        if (isMissingLoyaltySchemaError(err)) {
+          console.warn('deleteLoyaltyReward local fallback (schema pending):', err.message || err);
+        } else {
+          throw err;
+        }
+      }
     }
     return true;
   }
@@ -2950,7 +3003,7 @@ const DEFAULT_MENU_SECTIONS = [
           }
           return data;
         }
-        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+        if (error && !isMissingLoyaltySchemaError(error)) {
           return { ok: false, error: error.message };
         }
       } catch (err) {
@@ -3075,7 +3128,7 @@ const DEFAULT_MENU_SECTIONS = [
           }
           return data;
         }
-        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+        if (error && !isMissingLoyaltySchemaError(error)) {
           return { ok: false, error: error.message };
         }
       } catch (err) {
@@ -3206,7 +3259,7 @@ const DEFAULT_MENU_SECTIONS = [
           }
           return data;
         }
-        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+        if (error && !isMissingLoyaltySchemaError(error)) {
           return { ok: false, error: error.message };
         }
       } catch (err) {
@@ -3258,7 +3311,7 @@ const DEFAULT_MENU_SECTIONS = [
           }
           return data;
         }
-        if (error && !/function|does not exist|schema cache/i.test(error.message || '')) {
+        if (error && !isMissingLoyaltySchemaError(error)) {
           return { ok: false, error: error.message };
         }
       } catch (err) {
@@ -3283,15 +3336,21 @@ const DEFAULT_MENU_SECTIONS = [
   async function updateEmailQueueStatus(emailId, status) {
     const client = getClient();
     if (client) {
-      const { error } = await client
-        .from('loyalty_email_queue')
-        .update({
-          status,
-          sent_at: status === 'sent' ? new Date().toISOString() : null
-        })
-        .eq('id', emailId);
-      if (error) throw new Error(error.message || 'No se pudo actualizar el mail');
-      return true;
+      try {
+        const { error } = await client
+          .from('loyalty_email_queue')
+          .update({
+            status,
+            sent_at: status === 'sent' ? new Date().toISOString() : null
+          })
+          .eq('id', emailId);
+        if (!error) return true;
+        if (!isMissingLoyaltySchemaError(error)) {
+          throw new Error(error.message || 'No se pudo actualizar el mail');
+        }
+      } catch (err) {
+        if (!isMissingLoyaltySchemaError(err)) throw err;
+      }
     }
     const db = getLoyaltyLocalDb();
     const item = db.emails.find((e) => e.id === emailId);
