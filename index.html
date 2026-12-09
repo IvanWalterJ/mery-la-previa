@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700,900&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;0,6..96,900;1,6..96,500;1,6..96,700;1,6..96,900&family=Forum&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=34" />
   <style>
     /* Skip neon intro immediately on deep-link slugs (e.g. QR to /carta, /tragos, /ruleta) */
     html.skip-intro #neonIntroCurtain {
@@ -248,6 +248,7 @@
         </svg>
       </button>
       <button type="button" class="q-overlay-link" data-overlay-goto="loyalty">Canje de Puntos</button>
+      <button type="button" class="q-overlay-link" id="btnOverlayRegister">Registrate / Mi Club</button>
       <button type="button" class="q-overlay-link" data-overlay-goto="reservation">Reserva acá</button>
       <button type="button" class="q-overlay-link" data-overlay-goto="about">Nosotros</button>
       <a class="q-overlay-link" href="https://www.instagram.com/meryjane.laprevia/" target="_blank" rel="noopener" style="text-decoration: none;">Instagram ↗</a>
@@ -297,7 +298,6 @@
         </button>
         <button type="button" class="q-nav-link" data-goto="drinks">Tragos &amp; Bebidas</button>
         <button type="button" class="q-nav-link" data-goto="menu">La Carta</button>
-        <button type="button" class="q-nav-link" data-goto="loyalty">Canje de Puntos</button>
         <button type="button" id="btnNavRegister" class="q-nav-link q-nav-club">REGISTRATE</button>
         <button type="button" class="q-nav-link q-nav-book" data-goto="reservation">RESERVA ACÁ</button>
         <button type="button" id="btnOpenOverlay" class="q-Menu-icon-btn" title="Abrir Menú" aria-label="Abrir o cerrar menú" aria-expanded="false">
@@ -509,24 +509,68 @@
               </button>
             </div>
 
-            <form id="loyaltyLookupForm" class="q-loyalty-lookup-form" novalidate>
-              <label for="loyaltyLookupInput">¿Ya estás registrado? Consultá tus puntos:</label>
-              <div class="q-loyalty-lookup-row">
-                <input
-                  type="text"
-                  id="loyaltyLookupInput"
-                  name="query"
-                  placeholder="Tu código (ej. ROBERTO56), mail o celular"
-                  autocomplete="off"
-                  autocorrect="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  required
-                />
-                <button type="submit" id="btnLoyaltyLookup" class="q-btn-secondary">Ver mis puntos</button>
-              </div>
-              <p id="loyaltyLookupStatus" class="q-loyalty-status-msg" role="status" aria-live="polite" hidden></p>
-            </form>
+            <!-- Email Magic Link / OTP Login -->
+            <div class="q-loyalty-lookup-form">
+              <form id="loyaltyEmailLoginForm" class="q-loyalty-login-step" novalidate>
+                <label for="loyaltyLoginEmailInput">¿Ya estás registrado? Ingresá con tu correo:</label>
+                <div class="q-loyalty-lookup-row">
+                  <input
+                    type="email"
+                    id="loyaltyLoginEmailInput"
+                    name="email"
+                    placeholder="tu@email.com"
+                    autocomplete="email"
+                    spellcheck="false"
+                    required
+                  />
+                  <button type="submit" id="btnLoyaltySendOtp" class="q-btn-submit">Enviar código / Magic Link</button>
+                </div>
+              </form>
+
+              <form id="loyaltyOtpVerifyForm" class="q-loyalty-otp-box" hidden novalidate>
+                <p class="q-loyalty-otp-hint" id="loyaltyOtpHint">
+                  Te enviamos un enlace mágico y un código de 6 dígitos a tu correo. Tocá el enlace o ingresá el código acá:
+                </p>
+                <div class="q-loyalty-lookup-row">
+                  <input
+                    type="text"
+                    id="loyaltyOtpCodeInput"
+                    name="token"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="6"
+                    placeholder="Código de 6 dígitos"
+                    required
+                  />
+                  <button type="submit" id="btnLoyaltyVerifyOtp" class="q-btn-submit">Verificar e ingresar</button>
+                </div>
+                <div class="q-loyalty-otp-actions">
+                  <button type="button" id="btnLoyaltyResendOtp" class="q-loyalty-mini-btn">Reenviar código</button>
+                  <button type="button" id="btnLoyaltyChangeEmail" class="q-loyalty-mini-btn q-loyalty-mini-btn--ghost">Cambiar correo</button>
+                </div>
+              </form>
+
+              <p id="loyaltyEmailLoginStatus" class="q-loyalty-status-msg" role="status" aria-live="polite" hidden></p>
+
+              <details class="q-loyalty-quick-lookup">
+                <summary>¿Preferís consultar rápido con tu N° de cliente?</summary>
+                <form id="loyaltyLookupForm" class="q-loyalty-lookup-row" style="margin-top: 10px;" novalidate>
+                  <input
+                    type="text"
+                    id="loyaltyLookupInput"
+                    name="query"
+                    placeholder="Tu código (ej. ROBERTO56) o celular"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    required
+                  />
+                  <button type="submit" id="btnLoyaltyLookup" class="q-btn-secondary">Ver mis puntos</button>
+                </form>
+                <p id="loyaltyLookupStatus" class="q-loyalty-status-msg" role="status" aria-live="polite" hidden></p>
+              </details>
+            </div>
           </div>
 
           <!-- Identified Member Pass -->
@@ -1261,7 +1305,7 @@
 
   <script src="assets/js/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=27"></script>
-  <script src="app.js?v=35"></script>
+  <script src="supabase-config.js?v=28"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>

@@ -2277,6 +2277,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // CLUB MERY & CANJE DE PUNTOS (Public Registration, Pass & Redemption)
   // ===========================================================================
   const btnNavRegister = document.getElementById('btnNavRegister');
+  const btnOverlayRegister = document.getElementById('btnOverlayRegister');
   const btnOpenLoyaltyRegFromView = document.getElementById('btnOpenLoyaltyRegisterFromView');
   const loyaltyRegisterDialog = document.getElementById('loyaltyRegisterDialog');
   const loyaltyRegisterFormWrap = document.getElementById('loyaltyRegisterFormWrap');
@@ -2293,6 +2294,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const loyaltyGuestGate = document.getElementById('loyaltyGuestGate');
   const loyaltyMemberPass = document.getElementById('loyaltyMemberPass');
+  const loyaltyEmailLoginForm = document.getElementById('loyaltyEmailLoginForm');
+  const loyaltyLoginEmailInput = document.getElementById('loyaltyLoginEmailInput');
+  const btnLoyaltySendOtp = document.getElementById('btnLoyaltySendOtp');
+  const loyaltyOtpVerifyForm = document.getElementById('loyaltyOtpVerifyForm');
+  const loyaltyOtpCodeInput = document.getElementById('loyaltyOtpCodeInput');
+  const btnLoyaltyVerifyOtp = document.getElementById('btnLoyaltyVerifyOtp');
+  const btnLoyaltyResendOtp = document.getElementById('btnLoyaltyResendOtp');
+  const btnLoyaltyChangeEmail = document.getElementById('btnLoyaltyChangeEmail');
+  const loyaltyEmailLoginStatus = document.getElementById('loyaltyEmailLoginStatus');
   const loyaltyLookupForm = document.getElementById('loyaltyLookupForm');
   const loyaltyLookupInput = document.getElementById('loyaltyLookupInput');
   const loyaltyLookupStatus = document.getElementById('loyaltyLookupStatus');
@@ -2329,6 +2339,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let activeLoyaltyProfile = null;
   let activeLoyaltyRedemptions = [];
   let pendingRedeemReward = null;
+  let pendingOtpEmail = '';
 
   // Light-dismiss fallback for browsers without native <dialog closedby="any">
   if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
@@ -2576,7 +2587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLoyaltyMemberSection();
   }
 
-  function openLoyaltyRegisterDialog() {
+  function openLoyaltyRegisterDialog(prefillEmail = '') {
     if (!loyaltyRegisterDialog) return;
     if (loyaltyRegisterFormWrap) loyaltyRegisterFormWrap.hidden = false;
     if (loyaltyRegisterSuccessWrap) loyaltyRegisterSuccessWrap.hidden = true;
@@ -2585,6 +2596,10 @@ document.addEventListener('DOMContentLoaded', () => {
       loyaltyRegisterError.textContent = '';
     }
     if (loyaltyRegisterForm) loyaltyRegisterForm.reset();
+    if (prefillEmail) {
+      const emailInput = document.getElementById('loyaltyRegEmail');
+      if (emailInput) emailInput.value = prefillEmail;
+    }
     if (typeof loyaltyRegisterDialog.showModal === 'function') {
       loyaltyRegisterDialog.showModal();
     } else {
@@ -2611,8 +2626,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (btnOverlayRegister) {
+    btnOverlayRegister.addEventListener('click', () => {
+      toggleOverlay(false);
+      if (activeLoyaltyProfile && activeLoyaltyProfile.customer_code) {
+        navigateView('loyalty');
+      } else {
+        openLoyaltyRegisterDialog();
+      }
+    });
+  }
+
   if (btnOpenLoyaltyRegFromView) {
-    btnOpenLoyaltyRegFromView.addEventListener('click', openLoyaltyRegisterDialog);
+    btnOpenLoyaltyRegFromView.addEventListener('click', () => openLoyaltyRegisterDialog());
   }
   if (btnCloseLoyaltyRegister) {
     btnCloseLoyaltyRegister.addEventListener('click', closeLoyaltyRegisterDialog);
@@ -2690,6 +2716,120 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function setEmailLoginStatus(message, isOk = false) {
+    if (!loyaltyEmailLoginStatus) return;
+    if (!message) {
+      loyaltyEmailLoginStatus.hidden = true;
+      loyaltyEmailLoginStatus.textContent = '';
+      loyaltyEmailLoginStatus.classList.remove('q-loyalty-status-msg--ok');
+      return;
+    }
+    loyaltyEmailLoginStatus.textContent = message;
+    loyaltyEmailLoginStatus.classList.toggle('q-loyalty-status-msg--ok', Boolean(isOk));
+    loyaltyEmailLoginStatus.hidden = false;
+  }
+
+  async function completeEmailSessionLogin(email, openRegisterIfMissing = true) {
+    if (!window.MeryStore || !email) return;
+    const res = await window.MeryStore.lookupLoyaltyCustomer(email);
+    if (res && res.found && res.customer) {
+      window.MeryStore.setActiveLoyaltyCode(res.customer.customer_code);
+      activeLoyaltyProfile = res.customer;
+      activeLoyaltyRedemptions = Array.isArray(res.redemptions) ? res.redemptions : [];
+      setEmailLoginStatus('');
+      if (loyaltyEmailLoginForm) loyaltyEmailLoginForm.hidden = false;
+      if (loyaltyOtpVerifyForm) loyaltyOtpVerifyForm.hidden = true;
+      renderLoyaltyMemberSection();
+      return true;
+    }
+    if (openRegisterIfMissing) {
+      setEmailLoginStatus('Correo verificado. Completá tu nombre y teléfono una sola vez para generar tu N° de cliente.', true);
+      openLoyaltyRegisterDialog(email);
+    }
+    return false;
+  }
+
+  async function handleSendOtpForEmail(email) {
+    if (!window.MeryStore || typeof window.MeryStore.sendLoyaltyEmailOtp !== 'function') return;
+    setEmailLoginStatus('');
+    if (btnLoyaltySendOtp) {
+      btnLoyaltySendOtp.disabled = true;
+      btnLoyaltySendOtp.textContent = 'Enviando...';
+    }
+    if (btnLoyaltyResendOtp) btnLoyaltyResendOtp.disabled = true;
+    try {
+      const res = await window.MeryStore.sendLoyaltyEmailOtp(email);
+      if (!res || !res.ok) {
+        setEmailLoginStatus((res && res.error) || 'No pudimos enviar el código de verificación.');
+        return;
+      }
+      pendingOtpEmail = res.email || email;
+      if (loyaltyEmailLoginForm) loyaltyEmailLoginForm.hidden = true;
+      if (loyaltyOtpVerifyForm) loyaltyOtpVerifyForm.hidden = false;
+      setEmailLoginStatus(`Enviamos un Magic Link y código de 6 dígitos a ${pendingOtpEmail}.`, true);
+      if (loyaltyOtpCodeInput) {
+        loyaltyOtpCodeInput.value = '';
+        loyaltyOtpCodeInput.focus();
+      }
+    } finally {
+      if (btnLoyaltySendOtp) {
+        btnLoyaltySendOtp.disabled = false;
+        btnLoyaltySendOtp.textContent = 'Enviar código / Magic Link';
+      }
+      if (btnLoyaltyResendOtp) btnLoyaltyResendOtp.disabled = false;
+    }
+  }
+
+  if (loyaltyEmailLoginForm) {
+    loyaltyEmailLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = (loyaltyLoginEmailInput?.value || '').trim();
+      await handleSendOtpForEmail(email);
+    });
+  }
+
+  if (loyaltyOtpVerifyForm) {
+    loyaltyOtpVerifyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.MeryStore || typeof window.MeryStore.verifyLoyaltyEmailOtp !== 'function') return;
+      const token = (loyaltyOtpCodeInput?.value || '').trim();
+      setEmailLoginStatus('');
+      if (btnLoyaltyVerifyOtp) {
+        btnLoyaltyVerifyOtp.disabled = true;
+        btnLoyaltyVerifyOtp.textContent = 'Verificando...';
+      }
+      try {
+        const res = await window.MeryStore.verifyLoyaltyEmailOtp(pendingOtpEmail, token);
+        if (!res || !res.ok) {
+          setEmailLoginStatus((res && res.error) || 'Código inválido o vencido.');
+          return;
+        }
+        await completeEmailSessionLogin(res.email, true);
+      } finally {
+        if (btnLoyaltyVerifyOtp) {
+          btnLoyaltyVerifyOtp.disabled = false;
+          btnLoyaltyVerifyOtp.textContent = 'Verificar e ingresar';
+        }
+      }
+    });
+  }
+
+  if (btnLoyaltyResendOtp) {
+    btnLoyaltyResendOtp.addEventListener('click', () => {
+      if (pendingOtpEmail) handleSendOtpForEmail(pendingOtpEmail);
+    });
+  }
+
+  if (btnLoyaltyChangeEmail) {
+    btnLoyaltyChangeEmail.addEventListener('click', () => {
+      pendingOtpEmail = '';
+      if (loyaltyOtpVerifyForm) loyaltyOtpVerifyForm.hidden = true;
+      if (loyaltyEmailLoginForm) loyaltyEmailLoginForm.hidden = false;
+      setEmailLoginStatus('');
+      if (loyaltyLoginEmailInput) loyaltyLoginEmailInput.focus();
+    });
+  }
+
   if (loyaltyLookupForm) {
     loyaltyLookupForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2725,8 +2865,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (btnSwitchLoyaltyAccount) {
-    btnSwitchLoyaltyAccount.addEventListener('click', () => {
-      if (window.MeryStore) window.MeryStore.clearActiveLoyaltyCode();
+    btnSwitchLoyaltyAccount.addEventListener('click', async () => {
+      if (window.MeryStore) {
+        if (typeof window.MeryStore.signOutLoyaltyAuth === 'function') {
+          await window.MeryStore.signOutLoyaltyAuth();
+        } else {
+          window.MeryStore.clearActiveLoyaltyCode();
+        }
+      }
+      pendingOtpEmail = '';
+      if (loyaltyOtpVerifyForm) loyaltyOtpVerifyForm.hidden = true;
+      if (loyaltyEmailLoginForm) loyaltyEmailLoginForm.hidden = false;
+      setEmailLoginStatus('');
       activeLoyaltyProfile = null;
       activeLoyaltyRedemptions = [];
       renderLoyaltyMemberSection();
@@ -2828,7 +2978,21 @@ document.addEventListener('DOMContentLoaded', () => {
     window.MeryStore.fetchLoyaltyRewards().then(() => {
       renderLoyaltyMemberSection();
     }).catch(() => {});
-    refreshActiveLoyaltyCustomer();
+    refreshActiveLoyaltyCustomer().then(async () => {
+      if (!activeLoyaltyProfile && typeof window.MeryStore.getLoyaltyAuthSession === 'function') {
+        const sess = await window.MeryStore.getLoyaltyAuthSession();
+        if (sess && sess.email) {
+          await completeEmailSessionLogin(sess.email, currentView === 'loyalty');
+        }
+      }
+    }).catch(() => {});
+    if (typeof window.MeryStore.onLoyaltyAuthChange === 'function') {
+      window.MeryStore.onLoyaltyAuthChange((email) => {
+        if (!activeLoyaltyProfile && email) {
+          completeEmailSessionLogin(email, true);
+        }
+      });
+    }
     if (typeof window.MeryStore.subscribeToLoyaltyChanges === 'function') {
       window.MeryStore.subscribeToLoyaltyChanges(() => {
         if (window.MeryStore.getActiveLoyaltyCode()) {

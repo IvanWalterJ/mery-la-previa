@@ -1,12 +1,13 @@
 :root {
-  --q-bg: #0a0b0a;
-  --q-surface: #111311;
-  --q-surface-raised: #161816;
-  --q-cream: #f3efe6;
-  --q-cream-muted: rgba(243, 239, 230, 0.66);
-  --q-gold: #cfbe91;
-  --q-border: rgba(239, 231, 210, 0.13);
-  --q-border-strong: rgba(239, 231, 210, 0.26);
+  --q-bg: #080708;
+  --q-surface: #120c0f;
+  --q-surface-raised: #1a1115;
+  --q-cream: #fbf7ee;
+  --q-cream-muted: rgba(251, 247, 238, 0.68);
+  --q-gold: #e02434;
+  --q-red-bright: #ff4455;
+  --q-border: rgba(224, 36, 52, 0.18);
+  --q-border-strong: rgba(224, 36, 52, 0.42);
   --q-danger: #f87171;
   --q-danger-bg: rgba(248, 113, 113, 0.12);
   --q-success: #4ade80;
@@ -205,8 +206,8 @@ body:has(.admin-modal-backdrop:not([hidden])) {
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--q-gold);
-  background: rgba(212, 175, 55, 0.12);
-  color: var(--q-gold);
+  background: rgba(224, 36, 52, 0.14);
+  color: #ffb3ba;
   font-size: 0.88rem;
   font-weight: 600;
   text-align: center;
@@ -224,7 +225,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
   width: 100%;
   border: 1px solid var(--q-gold);
   background: var(--q-gold);
-  color: #0a0b0a;
+  color: #ffffff;
   font-family: var(--font-sans);
   font-size: 0.92rem;
   font-weight: 600;
@@ -472,7 +473,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-cat-pill.active .admin-cat-pill-count {
   background: var(--q-gold);
-  color: #0a0b0a;
+  color: #ffffff;
 }
 
 /* Horizontal Category Selector Bar in Carta Workspace */
@@ -526,13 +527,13 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 }
 
 .admin-cat-pills-row .admin-cat-pill:hover {
-  background: rgba(239, 231, 210, 0.08);
-  border-color: rgba(207, 190, 145, 0.3);
+  background: rgba(224, 36, 52, 0.1);
+  border-color: rgba(224, 36, 52, 0.35);
   color: var(--q-cream);
 }
 
 .admin-cat-pills-row .admin-cat-pill.active {
-  background: rgba(207, 190, 145, 0.15);
+  background: rgba(224, 36, 52, 0.16);
   border-color: var(--q-gold);
   color: var(--q-cream);
   font-weight: 600;
@@ -540,7 +541,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-cat-pills-row .admin-cat-pill.active .admin-cat-pill-count {
   background: var(--q-gold);
-  color: #0a0b0a;
+  color: #ffffff;
 }
 
 .admin-cat-pills-bar .admin-cat-pill-add {
@@ -697,19 +698,20 @@ body:has(.admin-modal-backdrop:not([hidden])) {
   appearance: none;
   border: 1px solid var(--q-gold);
   background: var(--q-gold);
-  color: #0a0b0a;
+  color: #ffffff;
   font-family: var(--font-sans);
   font-size: 0.86rem;
   font-weight: 600;
   padding: 9px 16px;
   border-radius: 9px;
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .admin-btn-gold:hover {
   background: var(--q-cream);
   border-color: var(--q-cream);
+  color: #080708;
 }
 
 .admin-btn-outline {
@@ -924,9 +926,9 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-btn-quick-save {
   appearance: none;
-  border: 1px solid rgba(207, 190, 145, 0.45);
-  background: rgba(207, 190, 145, 0.12);
-  color: var(--q-gold);
+  border: 1px solid rgba(224, 36, 52, 0.45);
+  background: rgba(224, 36, 52, 0.14);
+  color: #ffb3ba;
   font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 600;
@@ -938,7 +940,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-btn-quick-save:hover {
   background: var(--q-gold);
-  color: #0a0b0a;
+  color: #ffffff;
 }
 
 .admin-item-actions {
@@ -1732,7 +1734,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .ig-crop-tab.active .ig-tab-num {
   background: var(--q-gold);
-  color: #0b0c0b;
+  color: #ffffff;
 }
 
 .ig-tab-copy {
@@ -2114,7 +2116,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-filter-pill.active {
   background: var(--q-gold);
-  color: #0d0e0d;
+  color: #ffffff;
   border-color: var(--q-gold);
   font-weight: 600;
 }
@@ -2533,9 +2535,9 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 
 .admin-qr-action-btn.active {
   background: var(--q-gold);
-  color: #0d0f0d;
+  color: #ffffff;
   border-color: var(--q-gold);
-  box-shadow: 0 0 16px rgba(212, 175, 55, 0.7);
+  box-shadow: 0 0 16px rgba(224, 36, 52, 0.7);
 }
 
 .admin-qr-close-btn {
@@ -3806,7 +3808,7 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 .admin-loyalty-subtab.active,
 .admin-loyalty-subtab:hover {
   border-color: var(--q-gold);
-  background: rgba(207, 190, 145, 0.14);
+  background: rgba(224, 36, 52, 0.14);
   color: var(--q-cream);
 }
 
@@ -3857,9 +3859,9 @@ body:has(.admin-modal-backdrop:not([hidden])) {
   align-items: center;
   padding: 5px 11px;
   border-radius: 8px;
-  background: rgba(207, 190, 145, 0.14);
-  border: 1px solid rgba(207, 190, 145, 0.4);
-  color: var(--q-gold);
+  background: rgba(224, 36, 52, 0.14);
+  border: 1px solid rgba(224, 36, 52, 0.42);
+  color: #ffb3ba;
   font-weight: 700;
   font-size: 0.84rem;
   letter-spacing: 0.06em;

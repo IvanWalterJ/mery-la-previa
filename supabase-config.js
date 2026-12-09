@@ -2819,6 +2819,114 @@ const DEFAULT_MENU_SECTIONS = [
     return setActiveLoyaltyCode('');
   }
 
+  async function sendLoyaltyEmailOtp(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Ingresá un correo electrónico válido.' };
+    }
+    const client = getClient();
+    if (!client || !client.auth || typeof client.auth.signInWithOtp !== 'function') {
+      return { ok: false, error: 'La conexión de inicio de sesión por correo no está disponible en este momento.' };
+    }
+    try {
+      const redirectUrl = (typeof window !== 'undefined' && window.location)
+        ? `${window.location.origin}/club`
+        : undefined;
+      const { error } = await client.auth.signInWithOtp({
+        email: cleanEmail,
+        options: {
+          shouldCreateUser: true,
+          emailRedirectTo: redirectUrl
+        }
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        if (/rate limit|too many|429/i.test(msg)) {
+          return { ok: false, error: 'Esperá un minuto antes de pedir otro código.' };
+        }
+        return { ok: false, error: msg || 'No pudimos enviar el código al correo.' };
+      }
+      return { ok: true, email: cleanEmail };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'Error al enviar el enlace de acceso.' };
+    }
+  }
+
+  async function verifyLoyaltyEmailOtp(email, token) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanToken = String(token || '').replace(/\s+/g, '').trim();
+    if (!cleanEmail || cleanToken.length < 6) {
+      return { ok: false, error: 'Ingresá el código de 6 dígitos que recibiste en tu correo.' };
+    }
+    const client = getClient();
+    if (!client || !client.auth || typeof client.auth.verifyOtp !== 'function') {
+      return { ok: false, error: 'La verificación por correo no está disponible en este momento.' };
+    }
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'email'
+      });
+      if (error) {
+        return { ok: false, error: 'Código inválido o vencido. Revisá el mail o pedí uno nuevo.' };
+      }
+      const userEmail = (data && data.user && data.user.email) ? data.user.email : cleanEmail;
+      return { ok: true, email: userEmail };
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || 'No se pudo verificar el código.' };
+    }
+  }
+
+  async function getLoyaltyAuthSession() {
+    const client = getClient();
+    if (!client || !client.auth || typeof client.auth.getSession !== 'function') {
+      return null;
+    }
+    try {
+      const { data } = await client.auth.getSession();
+      if (data && data.session && data.session.user && data.session.user.email) {
+        return { email: data.session.user.email, user: data.session.user };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function signOutLoyaltyAuth() {
+    clearActiveLoyaltyCode();
+    const client = getClient();
+    if (client && client.auth && typeof client.auth.signOut === 'function') {
+      try {
+        await client.auth.signOut();
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function onLoyaltyAuthChange(cb) {
+    if (typeof cb !== 'function') return () => {};
+    const client = getClient();
+    if (!client || !client.auth || typeof client.auth.onAuthStateChange !== 'function') {
+      return () => {};
+    }
+    try {
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+          if (session && session.user && session.user.email) {
+            cb(session.user.email, event);
+          }
+        }
+      });
+      return () => {
+        if (data && data.subscription && typeof data.subscription.unsubscribe === 'function') {
+          data.subscription.unsubscribe();
+        }
+      };
+    } catch (_) {
+      return () => {};
+    }
+  }
+
   function getLoyaltyLocalDb() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_LOYALTY_LOCAL_DB);
@@ -3483,6 +3591,11 @@ const DEFAULT_MENU_SECTIONS = [
     getActiveLoyaltyCode,
     setActiveLoyaltyCode,
     clearActiveLoyaltyCode,
+    getLoyaltyAuthSession,
+    sendLoyaltyEmailOtp,
+    verifyLoyaltyEmailOtp,
+    signOutLoyaltyAuth,
+    onLoyaltyAuthChange,
     getLoyaltyRewards,
     fetchLoyaltyRewards,
     saveLoyaltyReward,
