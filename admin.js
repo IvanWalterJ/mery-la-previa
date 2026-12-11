@@ -5652,8 +5652,29 @@ Body:
   const isUserAuthenticated = (sessionStorage.getItem(SESSION_AUTH_KEY) === 'true');
 
   if (isUserAuthenticated) {
-    enterDashboard();
-    checkAndHandlePendingCheckin();
+    // The sessionStorage flag alone is not proof of a Supabase session: without one,
+    // RLS silently returns empty lists (0 members, 0 points). Verify before entering.
+    const guardClient = window.MeryStore ? window.MeryStore.getClient() : null;
+    if (guardClient && guardClient.auth && typeof guardClient.auth.getSession === 'function') {
+      guardClient.auth.getSession().then(({ data }) => {
+        if (data && data.session) {
+          enterDashboard();
+          checkAndHandlePendingCheckin();
+        } else {
+          sessionStorage.removeItem(SESSION_AUTH_KEY);
+          if (loginNoticeEl) {
+            loginNoticeEl.textContent = '🔒 Tu sesión venció. Iniciá sesión de nuevo para ver los datos reales.';
+            loginNoticeEl.hidden = false;
+          }
+        }
+      }).catch(() => {
+        enterDashboard();
+        checkAndHandlePendingCheckin();
+      });
+    } else {
+      enterDashboard();
+      checkAndHandlePendingCheckin();
+    }
   } else {
     // Door Check-in Auth Enforcement: If not authenticated, store pending code and show clear notice
     if (urlClubParam) {
