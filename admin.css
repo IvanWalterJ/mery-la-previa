@@ -3876,12 +3876,14 @@ body:has(.admin-modal-backdrop:not([hidden])) {
   display: block;
   font-size: 0.96rem;
   color: var(--q-cream);
+  overflow-wrap: anywhere;
 }
 
 .admin-loyalty-meta span {
   display: block;
   font-size: 0.78rem;
   color: var(--q-cream-muted);
+  overflow-wrap: anywhere;
 }
 
 .admin-loyalty-card-actions {
@@ -3969,6 +3971,52 @@ body:has(.admin-modal-backdrop:not([hidden])) {
 @media (max-width: 720px) {
   .admin-loyalty-award-banner {
     grid-template-columns: 1fr;
+  }
+
+  .admin-loyalty-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-loyalty-toolbar-left {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-loyalty-toolbar > div:last-child {
+    display: flex;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .admin-loyalty-toolbar > div:last-child > button {
+    flex: 1 1 0%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .admin-loyalty-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .admin-loyalty-card-main {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+  }
+
+  .admin-loyalty-meta {
+    flex: 1 1 180px;
+  }
+
+  .admin-loyalty-card-actions {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid rgba(224, 36, 52, 0.14);
   }
 }
 
